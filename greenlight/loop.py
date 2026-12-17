@@ -151,7 +151,8 @@ def _rules_reject(ctx: RunContext, attempt: dict, diff: str, project: Path) -> b
     ctx.emit("rules_check", "rules", ok=not violations, violations=attempt["rule_violations"])
     if violations:
         attempt["outcome"] = "rules_rejected"
-        attempt["feedback"] = ("The patch broke GreenLight's hard rules and was rejected without testing:\n"
+        rules = ", ".join(dict.fromkeys(v.rule for v in violations))
+        attempt["feedback"] = (f"Rejected without testing by GreenLight's hard rules ({rules}):\n"
                                + "\n".join(str(v) for v in violations))
     return bool(violations)
 

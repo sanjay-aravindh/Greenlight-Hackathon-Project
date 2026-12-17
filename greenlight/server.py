@@ -1,0 +1,192 @@
+"""GreenLight API and live console.
+
+Endpoints:
+  GET  /                         the console (a single HTML page)
+  GET  /api/config               model, sandbox mode, whether credentials are set
+  GET  /api/cases                the cases a run can be started on
+  POST /api/runs                 start a run: {"case": "case_03", "max_cost_usd": 1.0}
+  GET  /api/runs                 recent runs
+  GET  /api/runs/{id}            one run: totals, result, steps, tool calls, cost per agent
+  GET  /api/runs/{id}/events     the run's events as Server-Sent Events (live, resumable)
+  POST /api/runs/{id}/approve    a human approves a verified fix: {"note": "..."}
+  POST /api/runs/{id}/reject     a human rejects it: {"note": "..."}
+  POST /api/reset                delete every stored run (refused while a run is going)
+
+Start it with:  uvicorn greenlight.server:create_app --factory --port 8000
+(the database is GREENLIGHT_DB, default ./greenlight.db)
+"""
+
+import asyncio
+import json
+import os
+import threading
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from greenlight import loop
+from greenlight.context import Limits
+from greenlight.llm import DEFAULT_MODEL
+from greenlight.store import Store
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = Path(__file__).resolve().parent / "static"
+POLL_S = 0.25        # how often the event stream checks for new events
+KEEPALIVE_S = 15.0   # comment line so proxies do not close an idle stream
+
+
+class StartRun(BaseModel):
+    case: str
+    max_cost_usd: float | None = Field(default=None, gt=0, le=50)
+
+
+class Decision(BaseModel):
+    note: str = ""
+
+
+def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None) -> FastAPI:
+    """llm_factory(limits) -> LLM lets tests use a scripted model; None means the real API."""
+    store = Store(db_path or os.environ.get("GREENLIGHT_DB", ROOT / "greenlight.db"))
+    store.mark_interrupted()
+    cases_dir = Path(cases_dir or os.environ.get("GREENLIGHT_CASES_DIR", ROOT / "cases"))
+    start_lock = threading.Lock()  # one run at a time: they share the sandbox and the budget
+
+    app = FastAPI(title="GreenLight")
+    app.state.store = store
+    app.state.threads = {}
+
+    def find_case(case_id: str) -> Path:
+        project = cases_dir / case_id / "project"
+        # The id must name a case folder directly: no paths, no "..".
+        if not case_id.replace("_", "").isalnum() or not project.is_dir():
+            raise HTTPException(404, f"unknown case {case_id!r}")
+        return project
+
+    def get_or_404(run_id: str) -> dict:
+        run = store.get_run(run_id)
+        if run is None:
+            raise HTTPException(404, f"unknown run {run_id!r}")
+        return run
+
+    def execute(run_id: str, project: Path, max_cost: float | None) -> None:
+        limits = Limits.from_env()
+        if max_cost is not None:
+            limits.max_cost_usd = max_cost
+        try:
+            llm = llm_factory(limits) if llm_factory else None
+            result = loop.run(project, llm=llm, limits=limits, sandbox_mode=sandbox_mode,
+                              listener=lambda event: store.add_event(run_id, event))
+            store.finish_run(run_id, result)
+        except Exception as exc:  # a bug outside the loop's own handling: record it, never hide it
+            store.fail_run(run_id, f"{type(exc).__name__}: {exc}")
+            store.add_note(run_id, "run_crashed", agent="server", error=f"{type(exc).__name__}: {exc}")
+
+    @app.get("/")
+    def console():
+        return FileResponse(STATIC / "console.html")
+
+    @app.get("/api/config")
+    def config():
+        return {
+            "model": os.environ.get("GREENLIGHT_MODEL", DEFAULT_MODEL),
+            "sandbox": sandbox_mode or os.environ.get("GREENLIGHT_SANDBOX", "docker"),
+            "max_cost_usd": Limits.from_env().max_cost_usd,
+            # The SDK can also use an `ant auth login` profile, so this is only a hint.
+            "api_key_set": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")),
+        }
+
+    @app.get("/api/cases")
+    def cases():
+        found = []
+        for case in sorted(p for p in cases_dir.iterdir() if (p / "project").is_dir()):
+            meta_file = case / "metadata.json"
+            meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {}
+            # expected_outcome is not shown to the agents; it is fine for the human console.
+            found.append({"id": case.name, "bug_type": meta.get("bug_type", ""),
+                          "description": meta.get("description", "")})
+        return found
+
+    @app.post("/api/runs", status_code=201)
+    def start_run(body: StartRun):
+        project = find_case(body.case)
+        with start_lock:
+            active = store.active_run()
+            if active:
+                raise HTTPException(409, f"run {active} is still going; wait for it to finish")
+            run_id = store.create_run(str(project), case_id=body.case,
+                                      model=os.environ.get("GREENLIGHT_MODEL", DEFAULT_MODEL))
+        thread = threading.Thread(target=execute, args=(run_id, project, body.max_cost_usd),
+                                  name=f"run-{run_id}", daemon=True)
+        app.state.threads[run_id] = thread
+        thread.start()
+        return {"id": run_id}
+
+    @app.get("/api/runs")
+    def list_runs():
+        return store.list_runs()
+
+    @app.get("/api/runs/{run_id}")
+    def get_run(run_id: str):
+        run = get_or_404(run_id)
+        run["steps_detail"] = store.steps(run_id)
+        run["tool_calls"] = store.tool_calls(run_id)
+        run["cost_by_agent"] = store.cost_by_agent(run_id)
+        return run
+
+    @app.get("/api/runs/{run_id}/events")
+    async def events(run_id: str, request: Request, after: int = 0):
+        get_or_404(run_id)
+        # A reconnecting browser sends the last id it saw; resume after it.
+        after = int(request.headers.get("last-event-id") or after)
+
+        async def stream():
+            last, idle = after, 0.0
+            while True:
+                status = (await asyncio.to_thread(store.get_run, run_id))["status"]
+                new = await asyncio.to_thread(store.events, run_id, last)
+                for event in new:
+                    last = event["seq"]
+                    yield f"id: {last}\ndata: {json.dumps(event, default=str)}\n\n"
+                # Status was read before the events, so nothing is missed at the end.
+                if status != "running":
+                    yield "event: end\ndata: {}\n\n"
+                    return
+                if await request.is_disconnected():
+                    return
+                idle = 0.0 if new else idle + POLL_S
+                if idle >= KEEPALIVE_S:
+                    idle = 0.0
+                    yield ": keepalive\n\n"
+                await asyncio.sleep(POLL_S)
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    def decide(run_id: str, approval: str, note: str) -> dict:
+        run = get_or_404(run_id)
+        if not store.set_approval(run_id, approval, note):
+            raise HTTPException(409, f"run is {run['status']} with approval {run['approval']}; "
+                                     "only a fix_ready run waiting for a decision can be approved or rejected")
+        store.add_note(run_id, "human_decision", decision=approval, note=note)
+        return store.get_run(run_id)
+
+    @app.post("/api/runs/{run_id}/approve")
+    def approve(run_id: str, body: Decision):
+        return decide(run_id, "approved", body.note)
+
+    @app.post("/api/runs/{run_id}/reject")
+    def reject(run_id: str, body: Decision):
+        return decide(run_id, "rejected", body.note)
+
+    @app.post("/api/reset")
+    def reset():
+        with start_lock:
+            active = store.active_run()
+            if active:
+                raise HTTPException(409, f"run {active} is still going; reset after it finishes")
+            store.reset()
+        return {"ok": True}
+
+    return app

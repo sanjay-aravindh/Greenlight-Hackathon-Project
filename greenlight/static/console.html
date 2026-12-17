@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GreenLight console</title>
+<style>
+  :root {
+    --bg: #f6f7f5; --panel: #fff; --line: #e2e5df; --text: #1d211c; --muted: #6b7268;
+    --green: #1f7a3d; --green-bg: #e6f3ea; --amber: #a15c00; --amber-bg: #fdf1dc;
+    --red: #b42318; --red-bg: #fde8e6; --blue: #1d5fa8; --blue-bg: #e5eef9;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; }
+  header h1 span { color: var(--green); }
+  header .meta { color: var(--muted); font-size: 13px; }
+  .banner { padding: 8px 20px; background: var(--amber-bg); color: var(--amber); border-bottom: 1px solid #f3dcb0; }
+  .layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 50px); }
+  aside { border-right: 1px solid var(--line); background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  main { padding: 16px 20px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  select, input, textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button.primary { background: var(--green); color: #fff; border-color: var(--green); }
+  button.danger { color: var(--red); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .runs li { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  .runs li:hover { background: var(--bg); }
+  .runs li.selected { background: var(--green-bg); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 99px; white-space: nowrap; }
+  .s-running { background: var(--blue-bg); color: var(--blue); }
+  .s-fix_ready, .s-approved, .ok { background: var(--green-bg); color: var(--green); }
+  .s-escalated, .s-pending { background: var(--amber-bg); color: var(--amber); }
+  .s-error, .s-rejected, .bad { background: var(--red-bg); color: var(--red); }
+  .s-nothing_to_fix { background: #eee; color: var(--muted); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .empty { color: var(--muted); }
+  .runhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+  .runhead .title { font-size: 16px; font-weight: 600; }
+  .stat { font-size: 12px; color: var(--muted); }
+  .stat b { display: block; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .reason { margin-top: 8px; color: var(--muted); }
+  .lanes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .lane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 120px; display: flex; flex-direction: column; }
+  .lane h3 { margin: 0; padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+  .lane h3 small { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .lane ol { list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; }
+  .step { font-size: 12px; padding: 5px 7px; border-radius: 5px; background: var(--bg); overflow-wrap: anywhere; }
+  .step .t { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .step .c { color: var(--muted); float: right; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .step.fail { background: var(--red-bg); }
+  .step.good { background: var(--green-bg); }
+  .step.sub { background: transparent; color: var(--muted); padding-top: 0; padding-bottom: 0; }
+  .divider { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 4px 2px 0; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+  pre.diff { margin: 0; font: 12px/1.5 var(--mono); overflow-x: auto; background: #fbfbfa; border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; }
+  pre.diff span { display: block; padding: 0 10px; white-space: pre; }
+  .d-add { background: #e8f5ec; color: #135c2c; } .d-del { background: #fdecea; color: #8c1d13; }
+  .d-hunk { color: var(--blue); } .d-file { font-weight: 600; }
+  .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 4px; }
+  .checks .mark { font-weight: 700; }
+  .checks .detail { grid-column: 2; color: var(--muted); font-size: 12px; }
+  .counts { display: flex; gap: 20px; margin-bottom: 8px; }
+  .findings { white-space: pre-wrap; font: 12px/1.5 var(--mono); margin: 0; }
+  .decision { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  .decision textarea { flex: 1 1 260px; min-height: 38px; }
+  .section + .section { margin-top: 14px; }
+  @media (max-width: 1100px) { .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Green</span>Light</h1>
+  <div class="meta" id="config"></div>
+</header>
+<div class="banner" id="banner" hidden></div>
+<div class="layout">
+  <aside>
+    <section>
+      <h2>Start a run</h2>
+      <label for="case">Case</label>
+      <select id="case"></select>
+      <div class="hint" id="case-desc"></div>
+      <label for="cap">Spend cap (USD)</label>
+      <input id="cap" type="number" min="0.05" step="0.05">
+      <div style="margin-top:10px"><button class="primary" id="start">Start run</button></div>
+      <div class="hint" id="start-msg"></div>
+    </section>
+    <section>
+      <h2>Runs</h2>
+      <ul class="runs" id="runs"></ul>
+    </section>
+    <button class="danger" id="reset">Reset: delete all runs</button>
+  </aside>
+
+  <main id="main">
+    <div class="panel empty" id="placeholder">Start a run, or pick one from the list.</div>
+    <div id="run" hidden>
+      <div class="panel">
+        <div class="runhead">
+          <div class="title" id="r-title"></div>
+          <span class="badge" id="r-status"></span>
+          <div class="stat">Cost<b id="r-cost">$0.0000</b></div>
+          <div class="stat">Tokens in / out<b id="r-tokens">0 / 0</b></div>
+          <div class="stat">Steps<b id="r-steps">0</b></div>
+          <div class="stat">Time<b id="r-time">0.0s</b></div>
+        </div>
+        <div class="reason" id="r-reason"></div>
+      </div>
+
+      <div class="lanes" id="lanes" style="margin-top:16px"></div>
+
+      <div class="grid2" style="margin-top:16px">
+        <div class="panel">
+          <h2 id="diff-title">Diff</h2>
+          <div id="diff" class="empty">No diff yet.</div>
+        </div>
+        <div>
+          <div class="panel">
+            <h2>Test results</h2>
+            <div id="tests" class="empty">No test run yet.</div>
+          </div>
+          <div class="panel" style="margin-top:16px">
+            <h2>Reviewer checks</h2>
+            <div id="checks" class="empty">No review yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="findings-panel" style="margin-top:16px" hidden>
+        <h2>Findings for a human</h2>
+        <pre class="findings" id="findings"></pre>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h2>Human decision</h2>
+        <div id="decision-state" class="hint" style="margin:0 0 8px"></div>
+        <div class="decision">
+          <textarea id="note" placeholder="Optional note"></textarea>
+          <button class="primary" id="approve" disabled>Approve</button>
+          <button class="danger" id="reject" disabled>Reject</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const LANES = [
+  ["investigator", "Investigator"], ["fixer", "Fixer"], ["rules", "Rules"],
+  ["tester", "Tester"], ["reviewer", "Reviewer"],
+];
+// Which lane an event's agent belongs in.
+const LANE_OF = { investigator: "investigator", fixer: "fixer", rules: "rules", tester: "tester",
+                  runner: "tester", reviewer: "reviewer" };
+
+let current = null;      // id of the run shown
+let source = null;       // its EventSource
+let state = null;        // what has been seen of it so far
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (x) => "$" + Number(x || 0).toFixed(4);
+const short = (s, n = 140) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n) + "…" : s; };
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || res.statusText);
+  return body;
+}
+
+// ------------------------------------------------------------ sidebar
+
+async function loadConfig() {
+  const c = await api("/api/config");
+  $("config").textContent = `model ${c.model} · sandbox ${c.sandbox} · default cap $${c.max_cost_usd}`;
+  $("cap").value = c.max_cost_usd;
+  if (!c.api_key_set) {
+    $("banner").hidden = false;
+    $("banner").textContent = "ANTHROPIC_API_KEY is not set. Unless you signed in with `ant auth login`, " +
+      "runs will stop at the first model call with status \"error\".";
+  }
+}
+
+async function loadCases() {
+  const cases = await api("/api/cases");
+  $("case").innerHTML = cases.map((c) => `<option value="${esc(c.id)}">${esc(c.id)} · ${esc(c.bug_type)}</option>`).join("");
+  const describe = () => { const c = cases.find((x) => x.id === $("case").value); $("case-desc").textContent = c ? c.description : ""; };
+  $("case").onchange = describe;
+  describe();
+}
+
+async function loadRuns() {
+  const runs = await api("/api/runs");
+  $("runs").innerHTML = runs.map((r) => `
+    <li data-id="${r.id}" class="${r.id === current ? "selected" : ""}">
+      <span>${esc(r.case_id || r.id)}</span>
+      <span class="badge s-${r.approval && r.approval !== "pending" ? r.approval : r.status}">${esc(r.approval && r.approval !== "pending" ? r.approval : r.status)}</span>
+    </li>`).join("") || `<li class="empty">No runs yet.</li>`;
+  for (const li of $("runs").querySelectorAll("li[data-id]")) li.onclick = () => showRun(li.dataset.id);
+}
+
+$("start").onclick = async () => {
+  $("start-msg").textContent = "";
+  try {
+    const { id } = await api("/api/runs", { method: "POST",
+      body: JSON.stringify({ case: $("case").value, max_cost_usd: Number($("cap").value) || null }) });
+    await loadRuns();
+    showRun(id);
+  } catch (e) { $("start-msg").textContent = e.message; }
+};
+
+$("reset").onclick = async () => {
+  if (!confirm("Delete every stored run?")) return;
+  try { await api("/api/reset", { method: "POST" }); } catch (e) { alert(e.message); return; }
+  if (source) source.close();
+  current = null; $("run").hidden = true; $("placeholder").hidden = false;
+  loadRuns();
+};
+
+// ------------------------------------------------------------ one run
+
+function showRun(id) {
+  if (source) source.close();
+  current = id;
+  history.replaceState(null, "", "#run=" + id);  // a shareable link to this run
+  state = { pendingCost: {}, cost: 0, tin: 0, tout: 0, steps: 0, t: 0, lastDiff: "", lastReport: null, lastReview: null };
+  $("placeholder").hidden = true; $("run").hidden = false;
+  $("lanes").innerHTML = LANES.map(([key, name]) =>
+    `<div class="lane"><h3>${name}<small id="cost-${key}"></small></h3><ol id="lane-${key}"></ol></div>`).join("");
+  for (const el of ["diff", "tests", "checks"]) { $(el).className = "empty"; }
+  $("diff").textContent = "No diff yet."; $("tests").textContent = "No test run yet."; $("checks").textContent = "No review yet.";
+  $("diff-title").textContent = "Diff";
+  $("findings-panel").hidden = true; $("note").value = "";
+  $("r-reason").textContent = "";
+  loadRuns();
+  refreshRun();
+  // The stream replays every stored event, then follows new ones until the run ends.
+  source = new EventSource(`/api/runs/${id}/events`);
+  source.onmessage = (m) => onEvent(JSON.parse(m.data));
+  source.addEventListener("end", () => { source.close(); refreshRun(); loadRuns(); });
+}
+
+function laneAdd(agent, html, cls = "") {
+  const lane = $("lane-" + (LANE_OF[agent] || "tester"));
+  if (!lane) return;
+  lane.insertAdjacentHTML("beforeend", `<li class="step ${cls}">${html}</li>`);
+  lane.scrollTop = lane.scrollHeight;
+}
+
+function onEvent(e) {
+  const t = e.t != null ? `<span class="t">${Number(e.t).toFixed(1)}s</span>` : "";
+  if (e.t != null) state.t = e.t;
+  switch (e.kind) {
+    case "model_call": {
+      state.cost += e.cost_usd || 0; state.tin += e.input_tokens || 0; state.tout += e.output_tokens || 0;
+      // Model cost is shown on the agent step it produced.
+      state.pendingCost[e.agent] = (state.pendingCost[e.agent] || 0) + (e.cost_usd || 0);
+      const lane = LANE_OF[e.agent];
+      const laneCost = $("cost-" + lane);
+      if (laneCost) laneCost.dataset.v = (Number(laneCost.dataset.v || 0) + (e.cost_usd || 0)), laneCost.textContent = money(laneCost.dataset.v);
+      if (!e.ok) laneAdd(e.agent, `${t}model call failed (try ${e.attempt}): ${esc(short(e.error))}`, "fail");
+      break;
+    }
+    case "agent_output": {
+      state.steps++;
+      const cost = state.pendingCost[e.agent] || 0; state.pendingCost[e.agent] = 0;
+      const c = `<span class="c">${money(cost)}</span>`;
+      const o = e.output;
+      if (e.agent === "investigator") {
+        if (o.action === "conclude") laneAdd(e.agent, `${c}${t}<b>Cause:</b> ${esc(o.cause)}<br><span class="t">files: ${esc(o.files.join(", "))}${o.test_problem ? " · a test may be wrong" : ""}</span>`, "good");
+        else laneAdd(e.agent, `${c}${t}${esc(o.action)} <code>${esc(o.path || o.pattern)}</code><br><span class="t">${esc(short(o.thought))}</span>`);
+      } else if (e.agent === "fixer") {
+        if (o.escalate) laneAdd(e.agent, `${c}${t}<b>Escalated:</b> ${esc(o.escalate_reason)}`, "fail");
+        else {
+          laneAdd(e.agent, `${c}${t}Proposed a diff<br><span class="t">${esc(short(o.explanation, 220))}</span>`);
+          state.lastDiff = o.diff; renderDiff(o.diff, "Proposed diff");
+        }
+      } else if (e.agent === "reviewer") {
+        laneAdd(e.agent, `${c}${t}<b>${esc(o.decision)}</b>: ${esc(short(o.reason, 220))}`, o.decision === "approve" ? "good" : "fail");
+        renderChecks(o);
+      }
+      break;
+    }
+    case "tool_call":
+      state.steps++;
+      // Show short arguments (path, pattern); a diff argument is shown in the diff panel instead.
+      laneAdd(e.agent, `${t}${esc(e.tool)} ${esc(short(Object.entries(e.args || {}).filter(([k, v]) => k !== "diff" && typeof v === "string").map(([, v]) => v).join(" "), 60))}` +
+        ` · ${e.ok ? Number(e.duration_s).toFixed(1) + "s" : "ERROR " + esc(short(e.error))}`, e.ok ? "sub" : "fail");
+      if (e.agent === "runner" && e.ok && e.output) laneAdd("runner", `Baseline: ${e.output.passed} passed, ${e.output.failed} failed, ${e.output.errors} errors`);
+      break;
+    case "attempt_started":
+      for (const lane of ["fixer", "rules", "tester", "reviewer"]) $("lane-" + lane).insertAdjacentHTML("beforeend", `<li class="divider">Attempt ${e.number}</li>`);
+      break;
+    case "rules_check":
+      if (e.ok) laneAdd("rules", `${t}All rules passed`, "good");
+      else laneAdd("rules", `${t}<b>Rejected</b><br>` + e.violations.map((v) => `${esc(v.rule)}: ${esc(short(v.detail, 120))}`).join("<br>"), "fail");
+      break;
+    case "test_report": {
+      const r = e.report; state.lastReport = r;
+      if (!r.applied) laneAdd("tester", `${t}Patch did not apply: ${esc(short(r.error))}`, "fail");
+      else laneAdd("tester", `${t}${r.passed ? "Tests pass" : "Tests fail"}: ${r.result.passed} passed, ${r.result.failed} failed, ${r.result.errors} errors`, r.passed ? "good" : "fail");
+      renderTests(r);
+      break;
+    }
+    case "run_finished":
+      $("r-status").textContent = e.status; $("r-status").className = "badge s-" + e.status;
+      $("r-reason").textContent = e.reason;
+      break;
+    case "human_decision":
+    case "run_crashed":
+      refreshRun();
+      break;
+  }
+  $("r-cost").textContent = money(state.cost);
+  $("r-tokens").textContent = `${state.tin.toLocaleString()} / ${state.tout.toLocaleString()}`;
+  $("r-steps").textContent = state.steps;
+  $("r-time").textContent = Number(state.t).toFixed(1) + "s";
+}
+
+function renderDiff(diff, title) {
+  $("diff-title").textContent = title;
+  $("diff").className = "";
+  const lines = String(diff || "").replace(/\n$/, "").split("\n").map((l) => {
+    const cls = l.startsWith("+++") || l.startsWith("---") ? "d-file" : l.startsWith("@@") ? "d-hunk" : l.startsWith("+") ? "d-add" : l.startsWith("-") ? "d-del" : "";
+    return `<span class="${cls}">${esc(l) || " "}</span>`;
+  });
+  $("diff").innerHTML = `<pre class="diff">${lines.join("")}</pre>`;
+}
+
+function renderTests(r) {
+  $("tests").className = "";
+  if (!r.applied) { $("tests").innerHTML = `<div class="badge bad">patch did not apply</div><p>${esc(r.error)}</p>`; return; }
+  const res = r.result;
+  $("tests").innerHTML = `
+    <div class="counts">
+      <div class="stat">Passed<b>${res.passed}</b></div><div class="stat">Failed<b>${res.failed}</b></div>
+      <div class="stat">Errors<b>${res.errors}</b></div><div class="stat">Tests before → after<b>${r.tests_before} → ${r.tests_after}</b></div>
+      <div class="stat">Sandbox<b>${esc(res.mode)} · ${Number(res.duration).toFixed(1)}s</b></div>
+    </div>
+    <span class="badge ${r.passed ? "ok" : "bad"}">${r.passed ? "all tests pass" : "tests fail"}</span>
+    ${res.failed_tests.length ? `<ul>${res.failed_tests.map((f) => `<li><code>${esc(f)}</code></li>`).join("")}</ul>` : ""}
+    <div class="hint">Changed: ${esc(r.changed_files.join(", "))}</div>`;
+}
+
+function renderChecks(review) {
+  $("checks").className = "";
+  $("checks").innerHTML = `<p style="margin-top:0"><span class="badge ${review.decision === "approve" ? "ok" : "bad"}">${esc(review.decision)}</span> ${esc(review.reason)}</p>
+    <ul class="checks">${review.checks.map((c) => `
+      <li><span class="mark" style="color:var(${c.passed ? "--green" : "--red"})">${c.passed ? "✓" : "✗"}</span>
+          <span>${esc(c.name.replaceAll("_", " "))}</span><span class="detail">${esc(c.detail)}</span></li>`).join("")}</ul>`;
+}
+
+// The stored run is the source of truth for the final state and the decision.
+async function refreshRun() {
+  const id = current;
+  const run = await api(`/api/runs/${id}`);
+  if (id !== current) return;
+  $("r-title").textContent = `${run.case_id || run.id} · ${run.model}`;
+  $("r-status").textContent = run.status; $("r-status").className = "badge s-" + run.status;
+  if (run.status !== "running") {
+    $("r-reason").textContent = run.reason;
+    $("r-cost").textContent = money(run.cost_usd);
+    $("r-tokens").textContent = `${run.input_tokens.toLocaleString()} / ${run.output_tokens.toLocaleString()}`;
+    $("r-steps").textContent = run.steps;
+    $("r-time").textContent = Number(run.duration_s).toFixed(1) + "s";
+  }
+  const res = run.result;
+  if (res && res.diff) renderDiff(res.diff, "Verified diff (as applied and tested)");
+  if (res && res.status === "escalated" && res.findings) { $("findings-panel").hidden = false; $("findings").textContent = res.findings; }
+  const waiting = run.status === "fix_ready" && run.approval === "pending";
+  $("approve").disabled = $("reject").disabled = !waiting;
+  $("decision-state").innerHTML =
+    run.status === "running" ? "The run is still going." :
+    waiting ? `<span class="badge s-pending">waiting for you</span> The fix passed the tests, the rules and the Reviewer. Nothing is merged or opened until you approve.` :
+    run.approval ? `<span class="badge s-${run.approval}">${run.approval}</span> ${esc(run.approval_note)}${run.pr_url ? ` · <a href="${esc(run.pr_url)}" target="_blank" rel="noopener">pull request</a>` : ""}` :
+    "There is no verified fix to approve in this run.";
+}
+
+async function decide(kind) {
+  try {
+    await api(`/api/runs/${current}/${kind}`, { method: "POST", body: JSON.stringify({ note: $("note").value }) });
+  } catch (e) { alert(e.message); }
+  refreshRun(); loadRuns();
+}
+$("approve").onclick = () => decide("approve");
+$("reject").onclick = () => decide("reject");
+
+loadConfig(); loadCases(); loadRuns();
+if (location.hash.startsWith("#run=")) showRun(location.hash.slice(5));
+</script>
+</body>
+</html>
