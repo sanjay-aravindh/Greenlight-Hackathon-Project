@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 from greenlight import loop
 from greenlight.context import Limits
 from greenlight.github_pr import GitHubConfig, PullRequestError, open_pull_request
-from greenlight.llm import DEFAULT_MODEL
+from greenlight.llm import configured_model, configured_provider, credentials_present
 from greenlight.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,13 +96,15 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
     @app.get("/api/config")
     def config():
         return {
-            "model": os.environ.get("GREENLIGHT_MODEL", DEFAULT_MODEL),
+            "provider": configured_provider(),
+            "model": configured_model(),
             "sandbox": sandbox_mode or os.environ.get("GREENLIGHT_SANDBOX", "docker"),
             "max_cost_usd": Limits.from_env().max_cost_usd,
             "pull_requests": "mock" if (github or GitHubConfig.from_env()).mock else
                              f"github:{(github or GitHubConfig.from_env()).repo}",
-            # The SDK can also use an `ant auth login` profile, so this is only a hint.
-            "api_key_set": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")),
+            # Only a hint: Anthropic can also use an `ant auth login` profile.
+            "api_key_set": credentials_present(),
+            "key_variable": "GEMINI_API_KEY" if configured_provider() == "gemini" else "ANTHROPIC_API_KEY",
         }
 
     @app.get("/api/cases")
@@ -124,7 +126,7 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
             if active:
                 raise HTTPException(409, f"run {active} is still going; wait for it to finish")
             run_id = store.create_run(str(project), case_id=body.case,
-                                      model=os.environ.get("GREENLIGHT_MODEL", DEFAULT_MODEL))
+                                      model=configured_model())
         thread = threading.Thread(target=execute, args=(run_id, project, body.max_cost_usd),
                                   name=f"run-{run_id}", daemon=True)
         app.state.threads[run_id] = thread

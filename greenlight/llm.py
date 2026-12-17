@@ -8,16 +8,22 @@ Every agent calls LLM.ask(), which:
     exponential backoff;
   * counts tokens and cost for every call and enforces a per-run spend cap.
 
-Configuration comes from environment variables, never from code:
-  ANTHROPIC_API_KEY        API key (read by the Anthropic SDK; an `ant auth login`
-                           profile also works)
-  GREENLIGHT_MODEL         model id, default claude-opus-5-5
-  GREENLIGHT_EFFORT        low | medium | high | xhigh | max, default medium
-  GREENLIGHT_FALLBACKS     1 (default) to let the API re-run a refused request on
-                           a fallback model, 0 to turn that off
+Two providers are supported: Anthropic (Claude) and Google (Gemini).
 
-The network-facing part is the AnthropicTransport class. Tests and demos swap
-it for ScriptedTransport, which replays canned replies.
+Configuration comes from environment variables, never from code:
+  GREENLIGHT_PROVIDER      anthropic | gemini. If unset: gemini when a Gemini key
+                           is set and no Anthropic key is, otherwise anthropic
+  GREENLIGHT_MODEL         model id; default claude-opus-5-5 (anthropic) or
+                           gemini-4-hydrogen (gemini)
+  GREENLIGHT_EFFORT        low | medium | high | xhigh | max, default medium
+                           (Gemini: thinking level; xhigh and max become high)
+  ANTHROPIC_API_KEY        Anthropic key (an `ant auth login` profile also works)
+  GEMINI_API_KEY           Gemini key (GOOGLE_API_KEY also works)
+  GREENLIGHT_FALLBACKS     Anthropic only: 1 (default) lets the API re-run a refused
+                           request on a fallback model, 0 turns that off
+
+The network-facing parts are AnthropicTransport and GeminiTransport. Tests and
+demos swap them for ScriptedTransport, which replays canned replies.
 """
 
 import json
@@ -25,13 +31,17 @@ import os
 import random
 import time
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from typing import Callable, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
 DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 
 # USD per million tokens: (input, output, cache read). Cache writes cost 1.25x input.
+# Gemini output prices include thinking tokens. Gemini prices are the Standard
+# paid tier from ai.google.dev pricing, read on 2026-12-17.
 PRICES = {
     "claude-opus-5-5": (4.00, 20.00, 0.20),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10),
@@ -40,6 +50,16 @@ PRICES = {
     "claude-opus-4-8": (5.00, 25.00, 0.50),
     "claude-sonnet-5": (2.00, 10.00, 0.20),
     "claude-fable-5-2": (8.00, 40.00, 0.20),
+    "gemini-4-carbon": (4.00, 20.00, 0.20),
+    "gemini-4-neon": (3.00, 15.00, 0.15),
+    "gemini-4-hydrogen": (1.50, 7.50, 0.075),
+    "gemini-3.8-flash": (0.75, 3.75, 0.075),
+    "gemini-3.6-flash": (0.75, 3.75, 0.075),
+}
+# Announced price changes: model -> (first day, new prices).
+PRICE_CHANGES = {
+    "gemini-3.8-flash": (date(2027, 1, 1), (1.50, 7.50, 0.15)),
+    "gemini-3.6-flash": (date(2027, 1, 1), (1.50, 7.50, 0.15)),
 }
 CACHE_WRITE_MULTIPLIER = 1.25
 # A model missing from the table is priced at the most expensive rate, so the
@@ -133,8 +153,20 @@ class Budget:
         self.output_tokens += record.output_tokens
 
 
+def price_of(model: str, today: date | None = None) -> tuple[float, float, float]:
+    # Gemini may report a versioned name such as "gemini-4-hydrogen-001".
+    base = next((name for name in sorted(PRICES, key=len, reverse=True)
+                 if model == name or model.startswith(name + "-")), None)
+    if base is None:
+        return UNKNOWN_PRICE
+    change = PRICE_CHANGES.get(base)
+    if change and (today or date.today()) >= change[0]:
+        return change[1]
+    return PRICES[base]
+
+
 def cost_of(response: ModelResponse) -> float:
-    price_in, price_out, price_cache_read = PRICES.get(response.model, UNKNOWN_PRICE)
+    price_in, price_out, price_cache_read = price_of(response.model)
     cost = (response.input_tokens * price_in
             + response.output_tokens * price_out
             + response.cache_read_tokens * price_cache_read
@@ -228,6 +260,102 @@ class AnthropicTransport:
         )
 
 
+class GeminiTransport:
+    """Sends one request to the Gemini API (google-genai SDK) and returns ModelResponse.
+
+    As with Anthropic, the SDK's own retries are off and LLM.ask retries.
+    The client is made on first use, so a missing key ends the run with a
+    clear ModelError instead of failing when GreenLight starts."""
+
+    # Gemini documents low / medium / high thinking for its current models.
+    THINKING = {"low": "LOW", "medium": "MEDIUM", "high": "HIGH", "xhigh": "HIGH", "max": "HIGH"}
+    # Finish and block reasons that mean the model declined.
+    REFUSALS = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "MODEL_ARMOR"}
+
+    def __init__(self, model: str, effort: str = "medium", max_tokens: int = 16000,
+                 timeout: float = 300.0, client=None):
+        self.model = model
+        self.effort = effort
+        self.max_tokens = max_tokens
+        self.timeout = timeout
+        self.client = client
+
+    def _client(self):
+        if self.client is None:
+            from google import genai
+            from google.genai import types
+            try:
+                self.client = genai.Client(http_options=types.HttpOptions(
+                    timeout=int(self.timeout * 1000),  # milliseconds
+                    retry_options=types.HttpRetryOptions(attempts=1)))
+            except ValueError as exc:
+                raise ModelError("no Gemini API key found: set GEMINI_API_KEY") from exc
+        return self.client
+
+    def __call__(self, system: str, messages: list[dict], schema: dict) -> ModelResponse:
+        from google.genai import errors, types
+        import httpx2
+
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            max_output_tokens=self.max_tokens,
+            response_mime_type="application/json",
+            response_json_schema=schema,
+            thinking_config=types.ThinkingConfig(thinking_level=self.THINKING.get(self.effort, "MEDIUM")),
+        )
+        # Gemini calls the assistant role "model".
+        contents = [types.Content(role="model" if m["role"] == "assistant" else "user",
+                                  parts=[types.Part(text=m["content"])]) for m in messages]
+        try:
+            response = self._client().models.generate_content(model=self.model, contents=contents, config=config)
+        except errors.APIError as exc:
+            if exc.code in (408, 409, 429) or (exc.code or 0) >= 500:
+                raise TransientModelError(f"HTTP {exc.code}: {exc.message}", _gemini_retry_after(exc)) from exc
+            raise ModelError(f"HTTP {exc.code}: {exc.message}") from exc
+        except httpx2.TransportError as exc:  # network trouble
+            raise TransientModelError(f"{type(exc).__name__}: {exc}") from exc
+        return self._to_response(response)
+
+    def _to_response(self, response) -> ModelResponse:
+        usage = response.usage_metadata
+        prompt = (usage.prompt_token_count or 0) if usage else 0
+        cached = (usage.cached_content_token_count or 0) if usage else 0
+        output = ((usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)) if usage else 0
+
+        candidate = response.candidates[0] if response.candidates else None
+        blocked = response.prompt_feedback and response.prompt_feedback.block_reason
+        reason = candidate.finish_reason.name if candidate and candidate.finish_reason else ""
+        if blocked or reason in self.REFUSALS:
+            stop = "refusal"
+        elif reason == "MAX_TOKENS":
+            stop = "max_tokens"
+        elif reason == "STOP":
+            stop = "end_turn"
+        else:
+            stop = reason.lower()
+        # Skip thought summaries; only the answer text is the JSON reply.
+        parts = (candidate.content.parts or []) if candidate and candidate.content else []
+        text = "".join(p.text for p in parts if p.text and not p.thought)
+        return ModelResponse(
+            text=text, stop_reason=stop, model=response.model_version or self.model,
+            # prompt_token_count includes the cached tokens; price them separately.
+            input_tokens=prompt - cached, output_tokens=output, cache_read_tokens=cached,
+        )
+
+
+def _gemini_retry_after(exc) -> float | None:
+    """Gemini puts the wait in a RetryInfo detail such as {"retryDelay": "30s"}."""
+    details = (exc.details or {}).get("error", {}).get("details", []) if isinstance(exc.details, dict) else []
+    for detail in details:
+        delay = str(detail.get("retryDelay", ""))
+        if delay.endswith("s"):
+            try:
+                return float(delay[:-1])
+            except ValueError:
+                pass
+    return _retry_after(exc)
+
+
 def _retry_after(exc) -> float | None:
     response = getattr(exc, "response", None)
     value = response.headers.get("retry-after") if response is not None else None
@@ -269,6 +397,41 @@ class ScriptedTransport:
                              input_tokens=self.input_tokens, output_tokens=self.output_tokens)
 
 
+# ------------------------------------------------------------- provider
+
+def configured_provider() -> str:
+    env = os.environ
+    provider = env.get("GREENLIGHT_PROVIDER", "").strip().lower()
+    if provider:
+        if provider not in ("anthropic", "gemini"):
+            raise ModelError(f"GREENLIGHT_PROVIDER must be anthropic or gemini, not {provider!r}")
+        return provider
+    has_gemini = bool(env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY"))
+    has_anthropic = bool(env.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_AUTH_TOKEN"))
+    return "gemini" if has_gemini and not has_anthropic else "anthropic"
+
+
+def configured_model() -> str:
+    default = DEFAULT_GEMINI_MODEL if configured_provider() == "gemini" else DEFAULT_MODEL
+    return os.environ.get("GREENLIGHT_MODEL", default)
+
+
+def credentials_present() -> bool:
+    """A hint for the console. Anthropic can also use an `ant auth login` profile."""
+    env = os.environ
+    if configured_provider() == "gemini":
+        return bool(env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY"))
+    return bool(env.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_AUTH_TOKEN"))
+
+
+def transport_from_env():
+    effort = os.environ.get("GREENLIGHT_EFFORT", "medium")
+    if configured_provider() == "gemini":
+        return GeminiTransport(model=configured_model(), effort=effort)
+    return AnthropicTransport(model=configured_model(), effort=effort,
+                              fallbacks=os.environ.get("GREENLIGHT_FALLBACKS", "1") != "0")
+
+
 # --------------------------------------------------------------------- LLM
 
 class LLM:
@@ -277,11 +440,7 @@ class LLM:
                  sleep: Callable[[float], None] = time.sleep,
                  on_call: Callable[[CallRecord], None] | None = None):
         if transport is None:
-            transport = AnthropicTransport(
-                model=os.environ.get("GREENLIGHT_MODEL", DEFAULT_MODEL),
-                effort=os.environ.get("GREENLIGHT_EFFORT", "medium"),
-                fallbacks=os.environ.get("GREENLIGHT_FALLBACKS", "1") != "0",
-            )
+            transport = transport_from_env()
         self.transport = transport
         self.budget = budget or Budget(cap_usd=float(os.environ.get("GREENLIGHT_MAX_COST_USD", "2.0")))
         self.max_attempts = max_attempts

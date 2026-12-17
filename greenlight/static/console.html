@@ -182,12 +182,13 @@ async function api(path, options = {}) {
 
 async function loadConfig() {
   const c = await api("/api/config");
-  $("config").textContent = `model ${c.model} · sandbox ${c.sandbox} · default cap $${c.max_cost_usd} · pull requests: ${c.pull_requests}`;
+  $("config").textContent = `${c.provider} · model ${c.model} · sandbox ${c.sandbox} · default cap $${c.max_cost_usd} · pull requests: ${c.pull_requests}`;
   $("cap").value = c.max_cost_usd;
   if (!c.api_key_set) {
     $("banner").hidden = false;
-    $("banner").textContent = "ANTHROPIC_API_KEY is not set. Unless you signed in with `ant auth login`, " +
-      "runs will stop at the first model call with status \"error\".";
+    $("banner").textContent = `${c.key_variable} is not set` +
+      (c.provider === "anthropic" ? " (unless you signed in with `ant auth login`)" : "") +
+      `, so runs will stop at the first model call with status "error".`;
   }
 }
 
