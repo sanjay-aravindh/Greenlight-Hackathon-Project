@@ -24,6 +24,7 @@ from greenlight.agents import (AgentFailed, investigate, propose_fix, review_fix
                                run_tester)
 from greenlight.context import Limits, RunContext, StepLimitExceeded
 from greenlight.llm import LLM, Budget, BudgetExceeded, ModelError, ModelRefusal, MalformedOutput
+from greenlight.rules import check_patch
 from greenlight.sandbox import SandboxError
 from greenlight.tools import ToolError, Workspace
 
@@ -105,6 +106,10 @@ def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunRe
             result.status, result.reason = "escalated", f"Fixer escalated: {proposal.escalate_reason}"
             return
 
+        # Hard rules, checked in code before any test run or model review.
+        if _rules_reject(ctx, attempt, proposal.diff, project):
+            continue
+
         report = run_tester(ctx, project, proposal.diff, baseline, sandbox_mode)
         attempt["test_report"] = report.to_dict()
         if not report.applied:
@@ -116,6 +121,9 @@ def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunRe
             failing = (report.result or {}).get("failed_tests", [])
             attempt["feedback"] = ("Tests still fail after the patch: " + ", ".join(failing[:10]) + "\n"
                                    + (report.result or {}).get("error_output", "")[-4000:])
+            continue
+        # Check again on the change as actually applied, which is what the Reviewer sees.
+        if _rules_reject(ctx, attempt, report.diff, project):
             continue
 
         review = review_fix(ctx, investigation, proposal, report)
@@ -135,6 +143,17 @@ def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunRe
 
     result.status = "escalated"
     result.reason = f"no verified fix after {ctx.limits.max_attempts} attempts"
+
+
+def _rules_reject(ctx: RunContext, attempt: dict, diff: str, project: Path) -> bool:
+    violations = check_patch(diff, project)
+    attempt["rule_violations"] = [v.to_dict() for v in violations]
+    ctx.emit("rules_check", "rules", ok=not violations, violations=attempt["rule_violations"])
+    if violations:
+        attempt["outcome"] = "rules_rejected"
+        attempt["feedback"] = ("The patch broke GreenLight's hard rules and was rejected without testing:\n"
+                               + "\n".join(str(v) for v in violations))
+    return bool(violations)
 
 
 def _findings(result: RunResult) -> str:
@@ -161,6 +180,8 @@ def _print_event(event: dict) -> None:
     elif kind == "agent_output":
         out = event["output"]
         detail = out.get("action") or out.get("decision") or ("escalate" if out.get("escalate") else "diff")
+    elif kind == "rules_check":
+        detail = "ok" if event["ok"] else "REJECTED " + "; ".join(v["rule"] for v in event["violations"])
     elif kind == "run_finished":
         detail = f"{event['status']}: {event['reason']}"
     else:

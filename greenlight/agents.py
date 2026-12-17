@@ -210,6 +210,10 @@ tests pass is to change a test (for example the test is wrong, or two tests
 contradict each other), do not write a diff: set "escalate" to true and explain
 why in "escalate_reason". Otherwise set "escalate" to false and "escalate_reason" to "".
 
+A patch is rejected automatically, before testing, if it deletes or renames a test
+file, removes or edits an assertion, adds skip/xfail markers, changes more than
+40 lines, or touches files outside the project.
+
 If earlier attempts failed, read why and do something different.
 "explanation": two or three sentences on what you changed and why it fixes the cause."""
 
