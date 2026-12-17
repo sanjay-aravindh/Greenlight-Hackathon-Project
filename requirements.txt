@@ -1,0 +1,3 @@
+pytest>=8.0
+# Needed by local sandbox mode to run the target project's tests.
+python-dateutil>=2.8
