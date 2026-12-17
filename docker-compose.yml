@@ -1,0 +1,37 @@
+# GreenLight: `python scripts/prepare_docker.py` once, then `docker compose up --build`.
+# Console: http://localhost:8000   Health: http://localhost:8000/health
+services:
+  greenlight:
+    build: .
+    image: greenlight-app
+    ports:
+      - "8000:8000"
+    environment:
+      # Model. Values come from your shell or a .env file next to this one.
+      - GREENLIGHT_PROVIDER
+      - GREENLIGHT_MODEL
+      - GREENLIGHT_EFFORT
+      - ANTHROPIC_API_KEY
+      - GEMINI_API_KEY
+      # Limits (defaults: $2 per run, 3 attempts, 40 steps).
+      - GREENLIGHT_MAX_COST_USD
+      - GREENLIGHT_MAX_ATTEMPTS
+      - GREENLIGHT_MAX_STEPS
+      # Pull requests. Without a token and repo, PRs are written to /data/pull_requests.
+      - GITHUB_TOKEN
+      - GREENLIGHT_GITHUB_REPO
+      - GREENLIGHT_GITHUB_BASE
+      - GREENLIGHT_GITHUB_PATH
+      # Tests run in sibling containers started through the host's Docker.
+      - GREENLIGHT_SANDBOX=docker
+    volumes:
+      - greenlight-data:/data
+      # Lets the app start sandbox containers. Note: access to this socket is
+      # equivalent to root on the Docker host. To avoid it, remove this line and
+      # set GREENLIGHT_SANDBOX=local (test code then runs inside this container,
+      # without network isolation).
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+volumes:
+  greenlight-data:

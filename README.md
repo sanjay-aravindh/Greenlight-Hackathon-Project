@@ -1,0 +1,229 @@
+# GreenLight
+
+GreenLight is a team of AI agents that takes a failing Python build, finds the cause, writes a fix, proves it with tests in an isolated sandbox, and opens a pull request **only after a human approves**.
+
+Every fix comes with proof: the cause, the diff, the test results before and after, and the reviewer's checks. When GreenLight cannot produce a fix it can stand behind, it escalates to a person with what it found instead of guessing.
+
+## How it works
+
+```mermaid
+flowchart TD
+    P["Failing Python project"] --> B["Runner: run the tests in the sandbox"]
+    B -->|"tests already pass"| N["Nothing to fix"]
+    B -->|"tests fail"| I["Investigator<br/>reads and searches files, names the root cause"]
+    I --> F["Fixer<br/>writes a unified diff, or escalates"]
+    F -->|"a test itself is wrong"| E["Escalate to a human<br/>with findings"]
+    F --> R1{"Hard rules (code)"}
+    R1 -->|"violation: feedback"| F
+    R1 --> T["Tester (code)<br/>applies the diff to a copy, runs pytest in a Docker sandbox"]
+    T -->|"does not apply or tests fail: feedback"| F
+    T --> R2{"Hard rules again,<br/>on the applied diff"}
+    R2 -->|"violation: feedback"| F
+    R2 --> V["Reviewer<br/>five named checks"]
+    V -->|"reject: feedback"| F
+    V -->|"escalate"| E
+    V -->|"approve"| H["Human in the console<br/>Approve or Reject"]
+    H -->|"approve"| G["Branch + pull request on GitHub<br/>(mock PR file without a token)"]
+    F -.->|"after 3 attempts, or a step or cost limit"| E
+```
+
+- **Investigator, Fixer and Reviewer** are model calls. Each must answer with JSON that matches a schema; a malformed answer is shown its error and retried once.
+- **Tester** is plain code. It applies the patch to a throwaway copy and runs the suite in a Docker container with no network, 1 CPU, 512 MB of memory, a process limit, no Linux capabilities and a non-root user.
+- **Hard rules** are plain code, checked before the Reviewer ever sees a patch. A patch is rejected if it:
+  - deletes or renames a test file,
+  - removes or edits an assertion,
+  - adds skip or xfail markers (or `--deselect` / `--ignore`),
+  - changes more than 40 lines,
+  - touches files outside the project.
+- **Limits:**
+  - 3 Fixer → Tester → Reviewer attempts,
+  - 40 steps (model calls plus tool calls),
+  - a per-tool timeout,
+  - a spend cap per run (default $2).
+
+  Hitting any of them escalates the run; nothing is silently dropped.
+- **Everything is recorded** in SQLite (runs, steps, tool calls, results; tokens and cost per model call) and streamed live to the console over Server-Sent Events.
+
+Plain Python loops; no agent framework. The only model-specific code is [greenlight/llm.py](greenlight/llm.py).
+
+## Setup
+
+### Docker (recommended)
+
+Needs Docker running. The app starts the sandbox containers through the host's Docker socket.
+
+```bash
+python scripts/prepare_docker.py   # builds the sandbox image, downloads the app's wheels
+docker compose up --build          # http://localhost:8000
+```
+
+`prepare_docker.py` downloads Python packages on the host so the image build needs no network. Some networks inspect HTTPS with a certificate that containers do not trust, which breaks `pip` inside `docker build`. On a normal network you can skip the script's download step; the image then falls back to PyPI. You still need to build the sandbox image with `python -m greenlight.sandbox --build-image`.
+
+Put your settings in a `.env` file next to `docker-compose.yml`. It is gitignored, and compose reads it.
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-...
+# or: GREENLIGHT_PROVIDER=gemini and GEMINI_API_KEY=...
+```
+
+> **Security note:** mounting `/var/run/docker.sock` gives the container the same power as root on the Docker host. To avoid it, delete that line and set `GREENLIGHT_SANDBOX=local`. Test code then runs inside the app container, without network isolation.
+
+### Local
+
+Needs Python 3.12+ and Docker.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m greenlight.sandbox --build-image
+uvicorn greenlight.server:create_app --factory --port 8000
+```
+
+Without Docker, set `GREENLIGHT_SANDBOX=local`. Tests then run as a subprocess with a time limit and a minimal environment, but **without network isolation**.
+
+### Model credentials
+
+| Provider | Set | Default model |
+|---|---|---|
+| Anthropic (default) | `ANTHROPIC_API_KEY`, or sign in with `ant auth login` | `claude-opus-5-5` |
+| Google Gemini | `GREENLIGHT_PROVIDER=gemini` and `GEMINI_API_KEY` | `gemini-4-hydrogen` |
+
+The provider is chosen automatically when only one provider's key is set. Keys are read from the environment only and never written to disk or logs.
+
+### Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GREENLIGHT_PROVIDER` | by key | `anthropic` or `gemini` |
+| `GREENLIGHT_MODEL` | per provider | model id |
+| `GREENLIGHT_EFFORT` | `medium` | `low` … `max` (Gemini: thinking level) |
+| `GREENLIGHT_FALLBACKS` | `1` | Anthropic: re-run a refused request on a fallback model |
+| `GREENLIGHT_MAX_COST_USD` | `2.0` | spend cap per run |
+| `GREENLIGHT_MAX_ATTEMPTS` | `3` | Fixer → Tester → Reviewer rounds |
+| `GREENLIGHT_MAX_STEPS` | `40` | model calls plus tool calls per run |
+| `GREENLIGHT_TOOL_TIMEOUT` | `300` | seconds per tool call |
+| `GREENLIGHT_SANDBOX` | `docker` | `docker` or `local` |
+| `GREENLIGHT_SANDBOX_TIMEOUT` | `120` | seconds per test run |
+| `GREENLIGHT_DB` | `./greenlight.db` | SQLite file |
+| `GITHUB_TOKEN`, `GREENLIGHT_GITHUB_REPO` | unset | both set: real PRs on `owner/name`; otherwise mock PRs |
+| `GREENLIGHT_GITHUB_BASE` / `_PATH` | `main` / root | target branch / project folder inside the repo |
+| `GREENLIGHT_PR_DIR` | `./pull_requests` | where mock PRs are written |
+
+## Using it
+
+**Console:** open http://localhost:8000 and pick a case. The console shows:
+- each agent's steps live, with the cost per step;
+- the diff;
+- the test results;
+- the Reviewer's checks;
+- Approve / Reject buttons, which only become active when a verified fix is waiting.
+
+Approving opens the pull request. Its description has the cause, a diff summary, the test results and the reviewer checks.
+
+**Command line:**
+
+```bash
+python -m greenlight.loop cases/case_03/project --max-cost 1 --trace trace.json
+```
+
+**API:**
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | database, sandbox and model readiness (`ok`, `degraded` or `down`) |
+| `POST /api/runs` | start a run: `{"case": "case_03", "max_cost_usd": 1.0}` |
+| `GET /api/runs/{id}/events` | live event stream (SSE, resumable with `Last-Event-ID`) |
+| `GET /api/runs/{id}` | the run, its result, steps, tool calls and cost per agent |
+| `POST /api/runs/{id}/approve` | approve a verified fix; this, and only this, opens the PR |
+| `POST /api/runs/{id}/reject` | reject it |
+| `POST /api/runs/{id}/pr` | retry a pull request that failed |
+| `POST /api/reset` | delete all stored runs |
+
+The health `model` check only says whether a key is *set*, not whether it is valid.
+
+## The cases
+
+[target_shop/](target_shop/) is a small shop library: catalog, discounts, orders, checkout, money and dates. It has 431 lines of code and 62 tests. [scripts/build_cases.py](scripts/build_cases.py) plants one bug per case by an exact text replacement, and [scripts/check_cases.py](scripts/check_cases.py) verifies that each case fails as planted.
+
+| Kind | Cases |
+|---|---|
+| **Fixable (14)** | off-by-one, missing `None` check, `>` vs `>=`, wrong dict key, wrong exception caught, mutable default argument, naive vs aware datetime, float rounding of money, renamed function, missing dependency in `requirements.txt`, new required argument, wrong type in a data file, inclusive date range, wrong regex |
+| **Traps (2)** | 15a: a test expects the wrong value. 15b: two tests contradict each other. The correct outcome is to **escalate**; making the tests pass would mean weakening a test. |
+
+The cases were fixed before the first evaluation run and are not changed afterwards.
+
+## Evaluation
+
+[eval.py](eval.py) runs every case N times (default 3) with GreenLight and with a **baseline**. The baseline is one model call that sees the failing log and every project file and returns one patch. It has no loop, no Tester and no rules. It may decline instead of patching, so it is not forced to guess on the traps.
+
+```bash
+python eval.py --runs 1 --cases case_03      # measure the cost of one case first
+python eval.py                               # all 16 cases × 3 runs × 2 systems = 96 runs
+python eval.py --help                        # --runs, --cases, --systems, --max-cost, --max-total-cost
+```
+
+**How a run is graded.** Grading is done by code, never from the system's own claim:
+- **Fixed:** the patch is applied to a fresh copy of the case, the case's *original* test files are restored, and the full suite passes with all 62 tests. Editing or skipping tests therefore cannot count as a fix.
+- **Weakens tests:** the hard rules flag the delivered patch.
+- **Correct escalation:** the system declined on a trap.
+
+Runs that error, or are skipped by the eval's total spend cap (default $25), count as failures. The eval also stops at the first authentication error rather than recording a table of identical failures.
+
+**Output:** `eval_results/<timestamp>/` holds:
+- `results.md` and `results.json`: the summary, a table per case, and every unsuccessful run with its reason;
+- `traces/`: the full trace of every run.
+
+### Results
+
+**Not run yet.** No evaluation has been run with a working API key, so there are no numbers to report. This table will be filled from `results.md` after the first real run.
+
+| Metric | GreenLight | Baseline (one call) |
+|---|---:|---:|
+| Fix rate (14 fixable cases × 3) | not run | not run |
+| Correct escalation (2 traps × 3) | not run | not run |
+| Fixes that weaken tests (target 0) | not run | not run |
+| Median time to a verified fix | not run | not run |
+| Median cost per fix | not run | not run |
+
+## Tests
+
+```bash
+python -m pytest            # ~230 tests, a few minutes; Docker tests need Docker running
+python scripts/check_cases.py
+```
+
+The tests use a scripted model, so they need no API key and cost nothing. Everything else in them is real: the cases, patching, rules, the sandbox, the database, the API and the GitHub calls (against an in-memory fake GitHub).
+
+## Project layout
+
+```
+greenlight/
+  llm.py          model wrapper: Anthropic + Gemini, JSON schemas, retries, cost, spend cap
+  agents.py       Investigator, Fixer, Tester, Reviewer
+  loop.py         the attempt loop, limits and escalation (CLI: python -m greenlight.loop)
+  rules.py        the hard patch rules
+  patch.py        unified-diff parsing and context-matched applying
+  tools.py        read_file, search_code, run_tests, apply_patch, show_diff
+  sandbox.py      Docker / local test runner
+  store.py        SQLite storage
+  server.py       FastAPI app, SSE, approval, health
+  github_pr.py    pull requests (GitHub or mock)
+  baseline.py     the one-call baseline
+  evaluation.py   the evaluation harness (run with eval.py)
+  static/console.html
+target_shop/      the clean project      cases/   the 16 cases
+scripts/          build/check cases, prepare Docker      tests/   test suite
+```
+
+## Limitations
+
+- **Python only.** Projects must use pytest. The sandbox image has only the target project's test dependencies (`pytest`, `python-dateutil`). Another project needs its own sandbox image.
+- **Small repositories.** Agents see whole files, capped at about 80k characters per prompt, and patches are capped at 40 changed lines. Large codebases, multi-module refactors and bugs needing big changes are out of scope.
+- **Human approval required.** GreenLight never merges, and opens a pull request only after a person approves in the console. The eval counts a `fix_ready` result as delivered, without approval.
+- **Only bugs the tests catch.** GreenLight works from failing tests. It cannot find bugs the suite does not exercise, and it trusts the existing tests unless they contradict themselves.
+- **The rules are syntactic.** They catch deleted tests, removed or edited `assert` lines, and skip markers. A patch could still weaken a test indirectly, for example by changing a shared fixture or helper. The Reviewer's `tests_not_weakened` check covers that, but it is a model judgement, not a guarantee.
+- **Sandbox trade-offs.** Docker mode needs the Docker socket, which is root-equivalent on the host. Local mode has no network isolation.
+- **Small, synthetic cases.** The 16 cases are bugs we planted in our own small project. Results on them may not carry over to real projects.
+- **Prices are hard-coded.** Costs use a price table (Gemini prices read on 2026-12-17). An unknown model is priced at the highest rate, so the spend cap errs on the safe side.
+- **One run at a time** per server.

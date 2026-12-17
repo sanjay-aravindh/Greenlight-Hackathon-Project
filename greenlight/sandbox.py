@@ -135,6 +135,17 @@ def docker_available() -> bool:
     return proc.returncode == 0
 
 
+def sandbox_status(config: "SandboxConfig") -> tuple[bool, str]:
+    """(ready, detail) for the health endpoint: can a test run start right now?"""
+    if config.mode == "local":
+        return True, "local mode (no network isolation for test code)"
+    if not docker_available():
+        return False, "docker daemon not reachable"
+    if _docker(["image", "inspect", config.image], check=False).returncode != 0:
+        return False, f"image {config.image} missing: run python -m greenlight.sandbox --build-image"
+    return True, f"docker, image {config.image}"
+
+
 def ensure_image(image: str, rebuild: bool = False) -> None:
     """Build the sandbox image if it does not exist yet."""
     if not rebuild and _docker(["image", "inspect", image], check=False).returncode == 0:

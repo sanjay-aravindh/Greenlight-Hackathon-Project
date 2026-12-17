@@ -2,6 +2,7 @@
 
 Endpoints:
   GET  /                         the console (a single HTML page)
+  GET  /health                   database, sandbox and model readiness
   GET  /api/config               model, sandbox mode, whether credentials are set
   GET  /api/cases                the cases a run can be started on
   POST /api/runs                 start a run: {"case": "case_03", "max_cost_usd": 1.0}
@@ -26,13 +27,14 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from greenlight import loop
 from greenlight.context import Limits
 from greenlight.github_pr import GitHubConfig, PullRequestError, open_pull_request
 from greenlight.llm import configured_model, configured_provider, credentials_present
+from greenlight.sandbox import SandboxConfig, sandbox_status
 from greenlight.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -92,6 +94,28 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
     @app.get("/")
     def console():
         return FileResponse(STATIC / "console.html")
+
+    @app.get("/health")
+    def health():
+        """200 while the app and its database work; "degraded" when runs cannot
+        succeed yet (no sandbox, no API key). 503 if the database fails."""
+        checks, ready = {}, True
+        try:
+            store.active_run()
+            checks["database"] = {"ok": True, "detail": "sqlite ok"}
+        except Exception as exc:
+            checks["database"] = {"ok": False, "detail": f"{type(exc).__name__}: {exc}"}
+            return JSONResponse({"status": "down", "checks": checks}, status_code=503)
+        config = SandboxConfig.from_env()
+        if sandbox_mode:
+            config.mode = sandbox_mode
+        ok, detail = sandbox_status(config)
+        checks["sandbox"] = {"ok": ok, "detail": detail}
+        has_key = credentials_present()
+        checks["model"] = {"ok": has_key, "detail": f"{configured_provider()} {configured_model()}"
+                           + ("" if has_key else ": no API key set")}
+        ready = ok and has_key
+        return {"status": "ok" if ready else "degraded", "checks": checks}
 
     @app.get("/api/config")
     def config():

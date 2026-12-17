@@ -88,6 +88,36 @@ def test_console_config_and_cases(make_client):
     assert all("expected_outcome" not in c for c in cases)
 
 
+def test_health(make_client, monkeypatch):
+    monkeypatch.setenv("GREENLIGHT_PROVIDER", "gemini")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    client = make_client()
+    body = client.get("/health").json()
+    assert body["status"] == "degraded"  # no key, so runs cannot succeed
+    assert body["checks"]["database"]["ok"] and body["checks"]["sandbox"]["ok"]
+    assert body["checks"]["model"] == {"ok": False, "detail": "gemini gemini-4-hydrogen: no API key set"}
+
+    monkeypatch.setenv("GEMINI_API_KEY", "set")
+    assert client.get("/health").json()["status"] == "ok"
+
+    def broken():
+        raise RuntimeError("disk gone")
+    monkeypatch.setattr(client.app.state.store, "active_run", broken)
+    resp = client.get("/health")
+    assert resp.status_code == 503 and resp.json()["status"] == "down"
+
+
+@pytest.mark.docker
+def test_health_reports_the_docker_sandbox(tmp_path):
+    from greenlight.sandbox import docker_available
+    if not docker_available():
+        pytest.skip("docker not running")
+    client = TestClient(create_app(db_path=tmp_path / "t.db", cases_dir=CASES, sandbox_mode="docker"))
+    sandbox = client.get("/health").json()["checks"]["sandbox"]
+    assert sandbox["ok"] and "greenlight-sandbox:py3.12" in sandbox["detail"]
+
+
 @pytest.mark.parametrize("case", ["case_99", "..", "case_03/../case_04", "target_shop"])
 def test_unknown_or_unsafe_case_is_404(make_client, case):
     assert make_client().post("/api/runs", json={"case": case}).status_code == 404

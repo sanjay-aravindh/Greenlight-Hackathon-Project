@@ -6,3 +6,4 @@ __pycache__/
 *.db
 docker/wheels/
 pull_requests/
+docker/app-wheels/*.whl
