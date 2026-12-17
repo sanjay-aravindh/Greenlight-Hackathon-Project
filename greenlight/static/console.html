@@ -147,6 +147,7 @@
           <button class="primary" id="approve" disabled>Approve</button>
           <button class="danger" id="reject" disabled>Reject</button>
         </div>
+        <div id="pr" style="margin-top:12px" hidden></div>
       </div>
     </div>
   </main>
@@ -181,7 +182,7 @@ async function api(path, options = {}) {
 
 async function loadConfig() {
   const c = await api("/api/config");
-  $("config").textContent = `model ${c.model} · sandbox ${c.sandbox} · default cap $${c.max_cost_usd}`;
+  $("config").textContent = `model ${c.model} · sandbox ${c.sandbox} · default cap $${c.max_cost_usd} · pull requests: ${c.pull_requests}`;
   $("cap").value = c.max_cost_usd;
   if (!c.api_key_set) {
     $("banner").hidden = false;
@@ -381,8 +382,31 @@ async function refreshRun() {
   $("decision-state").innerHTML =
     run.status === "running" ? "The run is still going." :
     waiting ? `<span class="badge s-pending">waiting for you</span> The fix passed the tests, the rules and the Reviewer. Nothing is merged or opened until you approve.` :
-    run.approval ? `<span class="badge s-${run.approval}">${run.approval}</span> ${esc(run.approval_note)}${run.pr_url ? ` · <a href="${esc(run.pr_url)}" target="_blank" rel="noopener">pull request</a>` : ""}` :
+    run.approval ? `<span class="badge s-${run.approval}">${run.approval}</span> ${esc(run.approval_note)}` :
     "There is no verified fix to approve in this run.";
+  renderPR(run);
+}
+
+function renderPR(run) {
+  const box = $("pr");
+  box.hidden = run.approval !== "approved";
+  if (box.hidden) return;
+  if (run.pr_error) {
+    box.innerHTML = `<span class="badge bad">pull request failed</span> ${esc(run.pr_error)}
+      <div style="margin-top:8px"><button id="retry-pr">Retry pull request</button></div>`;
+    $("retry-pr").onclick = async () => {
+      try { await api(`/api/runs/${current}/pr`, { method: "POST" }); } catch (e) { alert(e.message); }
+      refreshRun();
+    };
+  } else if (run.pr_mode === "github") {
+    box.innerHTML = `<span class="badge ok">pull request opened</span> <a href="${esc(run.pr_url)}" target="_blank" rel="noopener">${esc(run.pr_url)}</a>`;
+  } else if (run.pr_mode === "mock") {
+    box.innerHTML = `<span class="badge s-pending">mock pull request</span> No GitHub token or repo is set, so nothing was pushed.
+      It was written to <code>pull_requests/${esc(run.pr_url.replace("mock://", ""))}</code>.
+      <details style="margin-top:8px"><summary>Description</summary><pre class="findings">${esc(run.pr_body)}</pre></details>`;
+  } else {
+    box.innerHTML = "Opening the pull request…";
+  }
 }
 
 async function decide(kind) {

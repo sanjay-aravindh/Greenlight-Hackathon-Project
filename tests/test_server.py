@@ -8,6 +8,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
+from greenlight.github_pr import GitHubConfig
 from greenlight.llm import LLM, Budget, ScriptedTransport
 from greenlight.server import create_app
 from greenlight.store import Store
@@ -43,7 +44,7 @@ class Scripts:
 def make_client(tmp_path):
     def make(*scripts):
         app = create_app(db_path=tmp_path / "test.db", cases_dir=CASES, llm_factory=Scripts(*scripts),
-                         sandbox_mode="local")
+                         sandbox_mode="local", github=GitHubConfig(mock_dir=str(tmp_path / "prs")))
         return TestClient(app)
     return make
 
@@ -142,8 +143,10 @@ def test_run_is_stored_streamed_and_approved(make_client):
     assert client.post(f"/api/runs/{run_id}/approve", json={}).status_code == 409
     assert client.post(f"/api/runs/{run_id}/reject", json={}).status_code == 409
     _, events, _ = sse(client, run_id)
-    assert events[-1]["kind"] == "human_decision" and events[-1]["decision"] == "approved"
-    assert events[-1]["seq"] == ids[-1] + 1
+    decision, pr = events[-2], events[-1]
+    assert decision["kind"] == "human_decision" and decision["decision"] == "approved"
+    assert decision["seq"] == ids[-1] + 1
+    assert pr["kind"] == "pr_opened" and pr["mode"] == "mock"  # Phase 6: approval opens the PR
 
     listed = client.get("/api/runs").json()
     assert [r["id"] for r in listed] == [run_id]

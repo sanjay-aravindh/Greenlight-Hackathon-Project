@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS runs (
     approval      TEXT,                -- NULL | pending | approved | rejected
     approval_note TEXT DEFAULT '',
     pr_url        TEXT DEFAULT '',
+    pr_mode       TEXT DEFAULT '',     -- github | mock
+    pr_body       TEXT DEFAULT '',
+    pr_error      TEXT DEFAULT '',
     created_at    TEXT NOT NULL,
     finished_at   TEXT,
     cost_usd      REAL DEFAULT 0,
@@ -91,6 +94,11 @@ class Store:
         with self._connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+            # Databases made before the PR columns existed get them added.
+            have = {row["name"] for row in db.execute("PRAGMA table_info(runs)")}
+            for column in ("pr_mode", "pr_body", "pr_error"):
+                if column not in have:
+                    db.execute(f"ALTER TABLE runs ADD COLUMN {column} TEXT DEFAULT ''")
 
     @contextmanager
     def _connect(self):
@@ -167,8 +175,12 @@ class Store:
                               "WHERE id=? AND status='fix_ready' AND approval='pending'", (approval, note, run_id))
         return changed == 1
 
-    def set_pr_url(self, run_id: str, url: str) -> None:
-        self._write("UPDATE runs SET pr_url=? WHERE id=?", (url, run_id))
+    def set_pr(self, run_id: str, url: str, mode: str, body: str) -> None:
+        self._write("UPDATE runs SET pr_url=?, pr_mode=?, pr_body=?, pr_error='' WHERE id=?",
+                    (url, mode, body, run_id))
+
+    def set_pr_error(self, run_id: str, error: str) -> None:
+        self._write("UPDATE runs SET pr_error=? WHERE id=?", (error, run_id))
 
     def reset(self) -> None:
         with self._write_lock, self._connect() as db:

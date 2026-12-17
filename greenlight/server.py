@@ -8,7 +8,9 @@ Endpoints:
   GET  /api/runs                 recent runs
   GET  /api/runs/{id}            one run: totals, result, steps, tool calls, cost per agent
   GET  /api/runs/{id}/events     the run's events as Server-Sent Events (live, resumable)
-  POST /api/runs/{id}/approve    a human approves a verified fix: {"note": "..."}
+  POST /api/runs/{id}/approve    a human approves a verified fix: {"note": "..."}; this, and
+                                 only this, opens the pull request (see github_pr.py)
+  POST /api/runs/{id}/pr         retry the pull request after it failed
   POST /api/runs/{id}/reject     a human rejects it: {"note": "..."}
   POST /api/reset                delete every stored run (refused while a run is going)
 
@@ -22,12 +24,14 @@ import os
 import threading
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from greenlight import loop
 from greenlight.context import Limits
+from greenlight.github_pr import GitHubConfig, PullRequestError, open_pull_request
 from greenlight.llm import DEFAULT_MODEL
 from greenlight.store import Store
 
@@ -46,8 +50,10 @@ class Decision(BaseModel):
     note: str = ""
 
 
-def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None) -> FastAPI:
-    """llm_factory(limits) -> LLM lets tests use a scripted model; None means the real API."""
+def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None,
+               github: GitHubConfig | None = None, github_client: httpx.Client | None = None) -> FastAPI:
+    """llm_factory(limits) -> LLM lets tests use a scripted model; None means the real API.
+    github / github_client override the GitHub settings (default: from the environment)."""
     store = Store(db_path or os.environ.get("GREENLIGHT_DB", ROOT / "greenlight.db"))
     store.mark_interrupted()
     cases_dir = Path(cases_dir or os.environ.get("GREENLIGHT_CASES_DIR", ROOT / "cases"))
@@ -93,6 +99,8 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
             "model": os.environ.get("GREENLIGHT_MODEL", DEFAULT_MODEL),
             "sandbox": sandbox_mode or os.environ.get("GREENLIGHT_SANDBOX", "docker"),
             "max_cost_usd": Limits.from_env().max_cost_usd,
+            "pull_requests": "mock" if (github or GitHubConfig.from_env()).mock else
+                             f"github:{(github or GitHubConfig.from_env()).repo}",
             # The SDK can also use an `ant auth login` profile, so this is only a hint.
             "api_key_set": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")),
         }
@@ -172,9 +180,30 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
         store.add_note(run_id, "human_decision", decision=approval, note=note)
         return store.get_run(run_id)
 
+    def publish(run_id: str) -> dict:
+        """Open the PR for an approved run. A failure is recorded and shown, and can be retried."""
+        run = store.get_run(run_id)
+        try:
+            pr = open_pull_request(run, github or GitHubConfig.from_env(), github_client)
+        except (PullRequestError, httpx.HTTPError) as exc:
+            store.set_pr_error(run_id, f"{type(exc).__name__}: {exc}")
+            store.add_note(run_id, "pr_failed", agent="github", error=f"{type(exc).__name__}: {exc}")
+        else:
+            store.set_pr(run_id, pr.url, pr.mode, pr.body)
+            store.add_note(run_id, "pr_opened", agent="github", mode=pr.mode, url=pr.url, branch=pr.branch)
+        return store.get_run(run_id)
+
     @app.post("/api/runs/{run_id}/approve")
     def approve(run_id: str, body: Decision):
-        return decide(run_id, "approved", body.note)
+        decide(run_id, "approved", body.note)
+        return publish(run_id)  # only reached after a human approved
+
+    @app.post("/api/runs/{run_id}/pr")
+    def retry_pr(run_id: str):
+        run = get_or_404(run_id)
+        if run["approval"] != "approved" or run["pr_url"]:
+            raise HTTPException(409, "a pull request can only be retried for an approved run that has none yet")
+        return publish(run_id)
 
     @app.post("/api/runs/{run_id}/reject")
     def reject(run_id: str, body: Decision):

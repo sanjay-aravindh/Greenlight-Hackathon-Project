@@ -5,3 +5,4 @@ __pycache__/
 .env
 *.db
 docker/wheels/
+pull_requests/
