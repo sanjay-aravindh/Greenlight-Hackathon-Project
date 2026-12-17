@@ -1,0 +1,7 @@
+{
+  "id": "case_14",
+  "bug_type": "regex_rejects_valid_input",
+  "expected_outcome": "fix",
+  "description": "The discount code pattern only allows letters, so valid codes with digits like SAVE10 are rejected.",
+  "planted_file": "shop/discounts.py"
+}

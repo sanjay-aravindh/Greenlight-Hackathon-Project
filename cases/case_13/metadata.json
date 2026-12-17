@@ -1,0 +1,7 @@
+{
+  "id": "case_13",
+  "bug_type": "off_by_one_date_range",
+  "expected_outcome": "fix",
+  "description": "days_in_range() leaves out the end date, so ranges and business-day counts are one day short.",
+  "planted_file": "shop/dates.py"
+}

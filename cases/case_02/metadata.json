@@ -1,0 +1,7 @@
+{
+  "id": "case_02",
+  "bug_type": "missing_none_check",
+  "expected_outcome": "fix",
+  "description": "normalize_code() no longer handles None, so checking out without a discount code crashes.",
+  "planted_file": "shop/discounts.py"
+}

@@ -1,0 +1,14 @@
+{
+  "products": [
+    {"sku": "BOOK-01", "name": "Python Basics", "price": 24.99, "stock": 10, "category": "books"},
+    {"sku": "BOOK-02", "name": "Testing in Practice", "price": 31.50, "stock": 4, "category": "books"},
+    {"sku": "MUG-01", "name": "Coffee Mug", "price": 12.50, "stock": "3", "category": "kitchen"},
+    {"sku": "MUG-02", "name": "Travel Mug", "price": 18.00, "stock": 7, "category": "kitchen"},
+    {"sku": "TEE-01", "name": "Logo T-Shirt", "price": 19.99, "stock": 20, "category": "apparel"},
+    {"sku": "TEE-02", "name": "Striped T-Shirt", "price": 22.00, "stock": 0, "category": "apparel"},
+    {"sku": "CAP-01", "name": "Baseball Cap", "price": 15.75, "stock": 12, "category": "apparel"},
+    {"sku": "PEN-01", "name": "Gel Pen", "price": 2.25, "stock": 100, "category": "stationery"},
+    {"sku": "NOTE-01", "name": "Dot Grid Notebook", "price": 9.80, "stock": 25, "category": "stationery"},
+    {"sku": "BAG-01", "name": "Canvas Tote Bag", "price": 26.75, "stock": 8, "category": "apparel"}
+  ]
+}

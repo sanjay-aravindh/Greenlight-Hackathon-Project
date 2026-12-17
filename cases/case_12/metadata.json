@@ -1,0 +1,7 @@
+{
+  "id": "case_12",
+  "bug_type": "json_string_vs_number",
+  "expected_outcome": "fix",
+  "description": "products.json stores MUG-01's stock as the string \"3\", so stock comparisons fail.",
+  "planted_file": "shop/data/products.json"
+}

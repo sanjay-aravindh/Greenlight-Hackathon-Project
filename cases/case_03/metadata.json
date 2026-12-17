@@ -1,0 +1,7 @@
+{
+  "id": "case_03",
+  "bug_type": "wrong_operator_discount",
+  "expected_outcome": "fix",
+  "description": "The minimum-spend check uses > instead of >=, so a subtotal exactly at the minimum gets no discount.",
+  "planted_file": "shop/discounts.py"
+}

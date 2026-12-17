@@ -1,0 +1,7 @@
+{
+  "id": "case_08",
+  "bug_type": "float_rounding_money",
+  "expected_outcome": "fix",
+  "description": "to_money() rounds through float, so half-cent amounts like a 2.675 tax round down to 2.67.",
+  "planted_file": "shop/money.py"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "case_09",
+  "bug_type": "import_broken_by_rename",
+  "expected_outcome": "fix",
+  "description": "format_money() was renamed to format_amount() but its importers were not updated.",
+  "planted_file": "shop/money.py"
+}

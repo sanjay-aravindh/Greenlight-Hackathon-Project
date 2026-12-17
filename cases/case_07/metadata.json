@@ -1,0 +1,7 @@
+{
+  "id": "case_07",
+  "bug_type": "timezone_naive_comparison",
+  "expected_outcome": "fix",
+  "description": "is_expired() defaults to a naive datetime.now(), which cannot be compared with aware expiry times.",
+  "planted_file": "shop/dates.py"
+}

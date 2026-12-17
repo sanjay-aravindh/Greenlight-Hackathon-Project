@@ -1,0 +1,7 @@
+{
+  "id": "case_06",
+  "bug_type": "mutable_default_argument",
+  "expected_outcome": "fix",
+  "description": "Cart.__init__ uses a shared {} default, so every new cart shares the same items.",
+  "planted_file": "shop/orders.py"
+}

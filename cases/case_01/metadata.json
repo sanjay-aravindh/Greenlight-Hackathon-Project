@@ -1,0 +1,7 @@
+{
+  "id": "case_01",
+  "bug_type": "off_by_one_pagination",
+  "expected_outcome": "fix",
+  "description": "paginate() starts every page one item too late, so the first item of each page is skipped.",
+  "planted_file": "shop/pagination.py"
+}

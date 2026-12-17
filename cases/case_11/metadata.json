@@ -1,0 +1,7 @@
+{
+  "id": "case_11",
+  "bug_type": "stale_call_site_after_signature_change",
+  "expected_outcome": "fix",
+  "description": "shipping_cost() now requires the express keyword, but the call in checkout() was not updated.",
+  "planted_file": "shop/orders.py"
+}

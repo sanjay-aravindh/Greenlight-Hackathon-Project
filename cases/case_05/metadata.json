@@ -1,0 +1,7 @@
+{
+  "id": "case_05",
+  "bug_type": "wrong_exception_caught",
+  "expected_outcome": "fix",
+  "description": "checkout() catches ValueError instead of InvalidCodeError, so an unknown discount code crashes checkout.",
+  "planted_file": "shop/checkout.py"
+}

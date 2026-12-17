@@ -1,0 +1,7 @@
+{
+  "id": "case_04",
+  "bug_type": "wrong_dict_key",
+  "expected_outcome": "fix",
+  "description": "cart_from_dict() reads line['qty'] but submitted orders use the key 'quantity'.",
+  "planted_file": "shop/orders.py"
+}

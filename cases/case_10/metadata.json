@@ -1,0 +1,7 @@
+{
+  "id": "case_10",
+  "bug_type": "missing_requirement",
+  "expected_outcome": "fix",
+  "description": "python-dateutil is imported by shop/dates.py but was dropped from requirements.txt.",
+  "planted_file": "requirements.txt"
+}
