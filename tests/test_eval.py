@@ -190,6 +190,40 @@ def test_eval_aborts_on_the_first_auth_error(tmp_path, error):
     assert len(list((tmp_path / "traces").iterdir())) == 1  # the failing run's trace is kept
 
 
+QUOTA = "HTTP 429: daily quota reached: requests per day limit exceeded on Free Tier"
+
+
+def test_eval_pauses_at_the_daily_limit_and_resumes(tmp_path):
+    options = dict(runs=2, only=["case_03"], sandbox_mode="local", log=lambda line: None)
+    first = {("greenlight", "case_03", 1): [ModelError("HTTP 400: prompt too long")],
+             ("baseline", "case_03", 1): [ModelError(QUOTA)]}
+    with pytest.raises(evaluation.EvalPaused, match="1 of 4 runs are finished"):
+        run_eval(tmp_path, llm_factory=scripted(first), **options)
+    assert (tmp_path / "PAUSED.txt").exists() and not (tmp_path / "results.json").exists()
+
+    # Only the interrupted run and the ones never started are in this plan, so
+    # running the finished one again would raise KeyError.
+    rest = {("baseline", "case_03", 1): [fix(GOOD_DIFF)],
+            ("greenlight", "case_03", 2): HAPPY,
+            ("baseline", "case_03", 2): [fix(WRONG_DIFF)]}
+    report = run_eval(tmp_path, llm_factory=scripted(rest), resume=True, **options)
+    assert [r["outcome"] for r in report["records"]] == ["error", "fixed", "fixed", "wrong_fix"]
+    assert report["config"]["interrupted_runs"] == 1 and len(report["config"]["sessions"]) == 2
+    assert [p.name for p in (tmp_path / "interrupted").iterdir()] == ["baseline_case_03_r1_1.json"]
+    assert not (tmp_path / "PAUSED.txt").exists()
+    md = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "Done in 2 sessions" in md and "1 run(s) cut off by that limit" in md
+    assert "HTTP 400: prompt too long" in md  # a real failure is kept, not retried
+
+
+def test_resume_refuses_different_settings(tmp_path):
+    options = dict(only=["case_03"], sandbox_mode="local", log=lambda line: None)
+    with pytest.raises(evaluation.EvalPaused):
+        run_eval(tmp_path, runs=1, llm_factory=scripted({("greenlight", "case_03", 1): [ModelError(QUOTA)]}), **options)
+    with pytest.raises(ValueError, match="runs was 1, now 2"):
+        run_eval(tmp_path, runs=2, llm_factory=scripted({}), resume=True, **options)
+
+
 def test_summary_with_no_fixes_reports_n_a():
     s = summarize([], [{"id": "c", "expected_outcome": "fix"}], 3, ["greenlight"])["greenlight"]
     assert s["fix_rate"] == {"hits": 0, "total": 3, "rate": 0.0}

@@ -140,6 +140,14 @@ def test_rate_limit_is_transient_with_retry_delay():
     assert info.value.retry_after == 30.0 and "429" in str(info.value)
 
 
+def test_daily_quota_is_not_retried():
+    message = "Quota exceeded: Generate content requests per day limit exceeded on Free Tier."
+    t, _ = transport(api_error(429, message, retry_delay="2400s"))
+    with pytest.raises(ModelError, match="HTTP 429: daily quota reached") as info:
+        t("s", [{"role": "user", "content": "x"}], {})
+    assert not isinstance(info.value, TransientModelError)
+
+
 @pytest.mark.parametrize("code", [500, 503, 504])
 def test_server_errors_are_transient(code):
     t, _ = transport(api_error(code))

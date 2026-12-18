@@ -160,6 +160,7 @@ The cases were fixed before the first evaluation run and are not changed afterwa
 ```bash
 python eval.py --runs 1 --cases case_03      # measure the cost of one case first
 python eval.py                               # all 16 cases × 3 runs × 2 systems = 96 runs
+python eval.py --resume eval_results/<folder>  # continue after a daily request limit paused it
 python eval.py --help                        # --runs, --cases, --systems, --max-cost, --max-total-cost
 ```
 

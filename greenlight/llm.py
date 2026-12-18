@@ -29,6 +29,7 @@ demos swap them for ScriptedTransport, which replays canned replies.
 import json
 import os
 import random
+import re
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import date
@@ -260,6 +261,10 @@ class AnthropicTransport:
         )
 
 
+# Gemini's wording when a per-day request limit (not a per-minute one) is used up.
+DAILY_QUOTA = re.compile(r"per day limit|PerDay", re.IGNORECASE)
+
+
 class GeminiTransport:
     """Sends one request to the Gemini API (google-genai SDK) and returns ModelResponse.
 
@@ -309,6 +314,9 @@ class GeminiTransport:
         try:
             response = self._client().models.generate_content(model=self.model, contents=contents, config=config)
         except errors.APIError as exc:
+            if exc.code == 429 and DAILY_QUOTA.search(str(exc.message)):
+                # Waiting a minute cannot help, so do not retry.
+                raise ModelError(f"HTTP 429: daily quota reached: {exc.message}") from exc
             if exc.code in (408, 409, 429) or (exc.code or 0) >= 500:
                 raise TransientModelError(f"HTTP {exc.code}: {exc.message}", _gemini_retry_after(exc)) from exc
             raise ModelError(f"HTTP {exc.code}: {exc.message}") from exc

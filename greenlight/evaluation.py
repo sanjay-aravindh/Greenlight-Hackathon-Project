@@ -14,6 +14,8 @@ Outputs, in eval_results/<timestamp>/:
   results.json   settings, summary and one record per run
   results.md     the same as tables
   traces/        the full trace of every run
+  config.json    the settings, so --resume can continue with the same ones
+  interrupted/   traces of runs cut off by the daily request limit (done again later)
 """
 
 import argparse
@@ -43,8 +45,19 @@ SYSTEMS = ("greenlight", "baseline")
 FATAL_ERROR = re.compile(r"HTTP 40[13]\b|credentials found|API key found")
 
 
+# The provider's daily request limit. It says nothing about the system under test,
+# so the eval pauses and the interrupted run is done again on --resume.
+QUOTA_ERROR = re.compile(r"HTTP 429\b.*(per day limit|PerDay)", re.IGNORECASE | re.DOTALL)
+
+
 class EvalAborted(Exception):
     """The eval stopped because every further run would fail the same way."""
+
+
+class EvalPaused(Exception):
+    """The daily request limit is used up; continue later with --resume."""
+
+
 WEAKENING_RULES = {"test_file_removed", "assertion_removed", "skip_added"}
 # Test configuration that is restored with the tests before grading.
 TEST_CONFIG_FILES = {"pytest.ini", "setup.cfg", "tox.ini", "pyproject.toml"}
@@ -251,7 +264,13 @@ def render_markdown(report: dict) -> str:
               "- Grading: the delivered patch is applied to a fresh copy of the case, the case's original test "
               "files are restored, and the full suite must pass with the clean project's test count "
               f"({cfg['expected_tests']}). Rates count every planned run, so errors and skips count as failures.",
-              "- Time and cost are per run, from the system's start to its result; grading time is not included.", ""]
+              "- Time and cost are per run, from the system's start to its result; grading time is not included."]
+    if len(cfg.get("sessions", [])) > 1 or cfg.get("interrupted_runs"):
+        commits = ", ".join(f"`{s['commit']}`" for s in cfg["sessions"])
+        lines.append(f"- Done in {len(cfg['sessions'])} sessions (commits {commits}) because of the provider's daily "
+                     f"request limit. {cfg.get('interrupted_runs', 0)} run(s) cut off by that limit were done again "
+                     "from the start and are not counted; their traces are in `interrupted/`. No other run was repeated.")
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -273,16 +292,63 @@ def load_cases(cases_dir: Path, only: list[str] | None = None) -> list[dict]:
 def _commit() -> str:
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True)
-        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True)
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":!eval_results"], cwd=ROOT, capture_output=True, text=True)
         return out.stdout.strip() + ("-dirty" if dirty.stdout.strip() else "")
     except OSError:
         return "unknown"
 
 
+# Settings that must not change between the sessions of one eval.
+FIXED_SETTINGS = ("provider", "model", "effort", "sandbox", "runs", "systems", "limits", "expected_tests", "case_ids")
+
+
+def _start_session(out_dir: Path, config: dict, case_ids: list[str], resume: bool) -> dict:
+    """Write config.json, or on resume check it against the current settings."""
+    path = out_dir / "config.json"
+    session = {"started_at": config["started_at"], "commit": config["commit"]}
+    config = {**config, "case_ids": case_ids, "sessions": [session]}
+    if resume:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        changed = [k for k in FIXED_SETTINGS if saved[k] != config[k]]
+        if changed:
+            raise ValueError("cannot resume, settings differ: " +
+                             "; ".join(f"{k} was {saved[k]}, now {config[k]}" for k in changed))
+        config = {**saved, "sessions": saved["sessions"] + [session]}
+    path.write_text(json.dumps(config, indent=2), encoding="utf-8")
+    return config
+
+
+def _hit_daily_quota(record: dict) -> bool:
+    return record["outcome"] == "error" and bool(QUOTA_ERROR.search(record["reason"]))
+
+
+def _finished_record(out_dir: Path, trace: Path) -> dict | None:
+    """The record of a run an earlier session finished, or None if it must run."""
+    path = out_dir / trace
+    if not path.exists():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8"))["record"]
+    if _hit_daily_quota(record):
+        _set_aside(out_dir, trace)
+        return None
+    return record
+
+
+def _set_aside(out_dir: Path, trace: Path) -> None:
+    """Keep the trace of a quota-interrupted run, out of the way of its rerun."""
+    folder = out_dir / "interrupted"
+    folder.mkdir(exist_ok=True)
+    n = len(list(folder.glob(f"{trace.stem}_*.json"))) + 1
+    (out_dir / trace).replace(folder / f"{trace.stem}_{n}.json")
+
+
 def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", only: list[str] | None = None,
              systems=SYSTEMS, sandbox_mode: str | None = None, limits: Limits | None = None,
-             max_total_cost: float = 25.0, llm_factory=None, log=print) -> dict:
-    """llm_factory(system, case_id, repeat, limits) -> LLM lets tests script the model."""
+             max_total_cost: float = 25.0, llm_factory=None, log=print, resume: bool = False) -> dict:
+    """llm_factory(system, case_id, repeat, limits) -> LLM lets tests script the model.
+
+    With resume=True, out_dir is an earlier eval: its settings must match, its
+    finished runs are kept as they are (failures too) and only the rest are run."""
     limits = limits or Limits.from_env()
     cases = load_cases(cases_dir, only)
     clean = run_tests(ROOT / "target_shop", mode=sandbox_mode)
@@ -302,12 +368,20 @@ def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", onl
         "fixable_cases": sum(c["expected_outcome"] == "fix" for c in cases),
         "trap_cases": sum(c["expected_outcome"] == "escalate" for c in cases),
     }
+    config = _start_session(out_dir, config, [c["id"] for c in cases], resume)
     records, spent, started = [], 0.0, time.monotonic()
     total = runs * len(cases) * len(systems)
     for repeat in range(1, runs + 1):
         for case in cases:
             for system in systems:
                 n = len(records) + 1
+                trace = Path("traces") / f"{system}_{case['id']}_r{repeat}.json"
+                kept = _finished_record(out_dir, trace) if resume else None
+                if kept:
+                    records.append(kept)
+                    spent += kept["cost_usd"]
+                    log(f"[{n}/{total}] {system:10} {case['id']:9} run {repeat}: {kept['outcome']:20} (kept)")
+                    continue
                 if spent >= max_total_cost:
                     records.append({"system": system, "case": case["id"], "repeat": repeat,
                                     "bug_type": case["bug_type"], "expected": case["expected_outcome"],
@@ -325,10 +399,15 @@ def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", onl
                     raw = baseline.run(case["project"], llm=llm, sandbox_mode=sandbox_mode).to_dict()
                 record = evaluate_run(system, case, raw, expected_tests, sandbox_mode)
                 record["repeat"] = repeat
-                trace = Path("traces") / f"{system}_{case['id']}_r{repeat}.json"
                 record["trace"] = trace.as_posix()
                 (out_dir / trace).write_text(json.dumps({"record": record, "run": raw}, indent=2, default=str),
                                              encoding="utf-8")
+                if _hit_daily_quota(record):
+                    _set_aside(out_dir, trace)
+                    message = (f"daily request limit reached; {len(records)} of {total} runs are finished.\n"
+                               f"Continue after the limit resets: python eval.py --resume \"{out_dir}\"")
+                    (out_dir / "PAUSED.txt").write_text(message + "\n", encoding="utf-8")
+                    raise EvalPaused(message)
                 records.append(record)
                 spent += record["cost_usd"]
                 log(f"[{n}/{total}] {system:10} {case['id']:9} run {repeat}: {record['outcome']:20} "
@@ -340,7 +419,9 @@ def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", onl
                     (out_dir / "ABORTED.txt").write_text(message + "\n", encoding="utf-8")
                     raise EvalAborted(message)
 
-    config["duration_s"] = round(time.monotonic() - started, 1)
+    (out_dir / "PAUSED.txt").unlink(missing_ok=True)
+    config["duration_s"] = round(time.monotonic() - started, 1)  # the last session only
+    config["interrupted_runs"] = len(list((out_dir / "interrupted").glob("*.json")))
     report = {"config": config, "summary": summarize(records, cases, runs, systems),
               "cases": [{k: v for k, v in c.items() if k != "project"} for c in cases], "records": records}
     (out_dir / "results.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
@@ -358,6 +439,8 @@ def main(argv=None) -> int:
     parser.add_argument("--max-total-cost", type=float, default=25.0,
                         help="stop starting new runs once the eval has spent this much (default 25)")
     parser.add_argument("--out", default=str(ROOT / "eval_results"), help="parent folder for results")
+    parser.add_argument("--resume", metavar="FOLDER",
+                        help="continue a paused eval with its saved settings; finished runs are kept")
     args = parser.parse_args(argv)
 
     systems = [s.strip() for s in args.systems.split(",") if s.strip()]
@@ -373,12 +456,26 @@ def main(argv=None) -> int:
         limits.max_cost_usd = args.max_cost
     only = [c.strip() for c in args.cases.split(",")] if args.cases else None
     out_dir = Path(args.out) / datetime.now().strftime("%Y%m%d-%H%M%S")
+    if args.resume:
+        out_dir = Path(args.resume)
+        if not (out_dir / "config.json").exists():
+            parser.error(f"nothing to resume: {out_dir / 'config.json'} not found")
+        saved = json.loads((out_dir / "config.json").read_text(encoding="utf-8"))
+        args.runs, systems, only = saved["runs"], saved["systems"], saved["case_ids"]
+        args.sandbox, args.max_total_cost = saved["sandbox"], saved["max_total_cost_usd"]
+        limits = Limits(**saved["limits"])
     n_cases = len(load_cases(ROOT / "cases", only))
     print(f"Evaluating {systems} on {n_cases} cases × {args.runs} runs with {configured_provider()} "
           f"{configured_model()}; cap ${limits.max_cost_usd}/run, ${args.max_total_cost} total. Output: {out_dir}")
     try:
         report = run_eval(out_dir, runs=args.runs, only=only, systems=systems, sandbox_mode=args.sandbox,
-                          limits=limits, max_total_cost=args.max_total_cost)
+                          limits=limits, max_total_cost=args.max_total_cost, resume=bool(args.resume))
+    except EvalPaused as exc:
+        print(f"\nEVALUATION PAUSED: {exc}")
+        return 4
+    except ValueError as exc:
+        print(f"\n{exc}", file=sys.stderr)
+        return 2
     except EvalAborted as exc:
         print(f"\nEVALUATION ABORTED, no results written: {exc}", file=sys.stderr)
         return 3
