@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 from greenlight import loop
 from greenlight.context import Limits
 from greenlight.github_pr import GitHubConfig, PullRequestError, open_pull_request
-from greenlight.llm import configured_model, configured_provider, credentials_present
+from greenlight.llm import configured_model, configured_provider, credentials_present, key_variable
 from greenlight.sandbox import SandboxConfig, sandbox_status
 from greenlight.store import Store
 
@@ -128,7 +128,7 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
                              f"github:{(github or GitHubConfig.from_env()).repo}",
             # Only a hint: Anthropic can also use an `ant auth login` profile.
             "api_key_set": credentials_present(),
-            "key_variable": "GEMINI_API_KEY" if configured_provider() == "gemini" else "ANTHROPIC_API_KEY",
+            "key_variable": key_variable(),
         }
 
     @app.get("/api/cases")

@@ -8,21 +8,23 @@ Every agent calls LLM.ask(), which:
     exponential backoff;
   * counts tokens and cost for every call and enforces a per-run spend cap.
 
-Two providers are supported: Anthropic (Claude) and Google (Gemini).
+Three providers are supported: Anthropic (Claude), Google (Gemini) and Adaption
+(open models such as GLM and Qwen).
 
 Configuration comes from environment variables, never from code:
-  GREENLIGHT_PROVIDER      anthropic | gemini. If unset: gemini when a Gemini key
-                           is set and no Anthropic key is, otherwise anthropic
-  GREENLIGHT_MODEL         model id; default claude-opus-5-5 (anthropic) or
-                           gemini-4-hydrogen (gemini)
+  GREENLIGHT_PROVIDER      anthropic | gemini | adaption. If unset: the one whose key
+                           is set (Anthropic first, then Gemini, then Adaption)
+  GREENLIGHT_MODEL         model id; default claude-opus-5-5 (anthropic),
+                           gemini-4-hydrogen (gemini) or glm-5.2 (adaption)
   GREENLIGHT_EFFORT        low | medium | high | xhigh | max, default medium
-                           (Gemini: thinking level; xhigh and max become high)
+                           (Gemini, Adaption: xhigh and max become high)
   ANTHROPIC_API_KEY        Anthropic key (an `ant auth login` profile also works)
   GEMINI_API_KEY           Gemini key (GOOGLE_API_KEY also works)
+  ADAPTION_API_KEY         Adaption key
   GREENLIGHT_FALLBACKS     Anthropic only: 1 (default) lets the API re-run a refused
                            request on a fallback model, 0 turns that off
 
-The network-facing parts are AnthropicTransport and GeminiTransport. Tests and
+The network-facing parts are AnthropicTransport, GeminiTransport and AdaptionTransport. Tests and
 demos swap them for ScriptedTransport, which replays canned replies.
 """
 
@@ -35,10 +37,12 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Callable, TypeVar
 
+import httpx
 from pydantic import BaseModel, ValidationError
 
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
+DEFAULT_ADAPTION_MODEL = "glm-5.2"
 
 # USD per million tokens: (input, output, cache read). Cache writes cost 1.25x input.
 # Gemini output prices include thinking tokens. Gemini prices are the Standard
@@ -56,6 +60,15 @@ PRICES = {
     "gemini-4-hydrogen": (1.50, 7.50, 0.075),
     "gemini-3.8-flash": (0.75, 3.75, 0.075),
     "gemini-3.6-flash": (0.75, 3.75, 0.075),
+    # Adaption prices are in credits, read from docs.adaptionlabs.ai on 2026-12-20.
+    # The docs do not give a credit's value; they are counted here as 1 credit = $1.
+    "glm-5.2": (1.40, 4.40, 0.26),
+    "glm-5.3-flash": (0.15, 0.50, 0.03),
+    "qwen3.5-397b": (0.55, 3.50, 0.23),
+    "qwen4-35b-a3b": (0.06, 0.36, 0.003),
+    "deepseek-v4.1-flash-1017": (0.30, 1.20, 0.006),
+    "gemma-4-31b-it": (0.09, 0.34, 0.05),
+    "gemma-4-26b-a4b-it": (0.077, 0.26, 0.043),
 }
 # Announced price changes: model -> (first day, new prices).
 PRICE_CHANGES = {
@@ -351,6 +364,62 @@ class GeminiTransport:
         )
 
 
+class AdaptionTransport:
+    """Sends one request to Adaption's OpenAI-compatible chat completions endpoint.
+
+    Plain HTTP, because one POST does not justify another SDK. LLM.ask retries."""
+
+    URL = "https://api.prod.adaptionlabs.ai/api/v1/chat/completions"
+    EFFORT = {"low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}
+    STOP = {"stop": "end_turn", "length": "max_tokens", "content_filter": "refusal"}
+
+    def __init__(self, model: str, effort: str = "medium", max_tokens: int = 16000,
+                 timeout: float = 300.0, client: httpx.Client | None = None):
+        self.model = model
+        self.effort = effort
+        self.max_tokens = max_tokens
+        self.client = client or httpx.Client(timeout=timeout)
+
+    def __call__(self, system: str, messages: list[dict], schema: dict) -> ModelResponse:
+        key = os.environ.get("ADAPTION_API_KEY")
+        if not key:
+            raise ModelError("no Adaption API key found: set ADAPTION_API_KEY")
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, *messages],
+            "max_completion_tokens": self.max_tokens,  # reasoning tokens included
+            "reasoning_effort": self.EFFORT.get(self.effort, "medium"),
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "reply", "schema": schema, "strict": True}},
+            "store": False,
+        }
+        try:
+            response = self.client.post(self.URL, json=body, headers={"Authorization": f"Bearer {key}"})
+        except httpx.TransportError as exc:  # network trouble
+            raise TransientModelError(f"{type(exc).__name__}: {exc}") from exc
+        if response.status_code != 200:
+            message = f"HTTP {response.status_code}: {response.text[:500]}"
+            if response.status_code in (408, 409, 429) or response.status_code >= 500:
+                raise TransientModelError(message, _seconds(response.headers.get("retry-after")))
+            raise ModelError(message)
+        try:
+            data = response.json()
+            choice, usage = data["choices"][0], data.get("usage") or {}
+            message = choice["message"]
+        except (ValueError, KeyError, IndexError) as exc:
+            raise TransientModelError(f"unreadable reply from Adaption: {response.text[:200]}") from exc
+        cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
+        reason = choice.get("finish_reason") or ""
+        return ModelResponse(
+            text=message.get("content") or "",
+            stop_reason="refusal" if message.get("refusal") else self.STOP.get(reason, reason),
+            model=data.get("model") or self.model,
+            # prompt_tokens includes the cached tokens; price them separately.
+            input_tokens=(usage.get("prompt_tokens") or 0) - cached,
+            output_tokens=usage.get("completion_tokens") or 0, cache_read_tokens=cached,
+        )
+
+
 def _gemini_retry_after(exc) -> float | None:
     """Gemini puts the wait in a RetryInfo detail such as {"retryDelay": "30s"}."""
     details = (exc.details or {}).get("error", {}).get("details", []) if isinstance(exc.details, dict) else []
@@ -366,7 +435,10 @@ def _gemini_retry_after(exc) -> float | None:
 
 def _retry_after(exc) -> float | None:
     response = getattr(exc, "response", None)
-    value = response.headers.get("retry-after") if response is not None else None
+    return _seconds(response.headers.get("retry-after") if response is not None else None)
+
+
+def _seconds(value: str | None) -> float | None:
     try:
         return float(value) if value is not None else None
     except ValueError:
@@ -407,35 +479,48 @@ class ScriptedTransport:
 
 # ------------------------------------------------------------- provider
 
+# provider -> (default model, environment variables that can hold its key)
+PROVIDERS = {
+    "anthropic": (DEFAULT_MODEL, ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")),
+    "gemini": (DEFAULT_GEMINI_MODEL, ("GEMINI_API_KEY", "GOOGLE_API_KEY")),
+    "adaption": (DEFAULT_ADAPTION_MODEL, ("ADAPTION_API_KEY",)),
+}
+
+
+def _has_key(provider: str) -> bool:
+    return any(os.environ.get(name) for name in PROVIDERS[provider][1])
+
+
 def configured_provider() -> str:
     env = os.environ
     provider = env.get("GREENLIGHT_PROVIDER", "").strip().lower()
     if provider:
-        if provider not in ("anthropic", "gemini"):
-            raise ModelError(f"GREENLIGHT_PROVIDER must be anthropic or gemini, not {provider!r}")
+        if provider not in PROVIDERS:
+            raise ModelError(f"GREENLIGHT_PROVIDER must be anthropic, gemini or adaption, not {provider!r}")
         return provider
-    has_gemini = bool(env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY"))
-    has_anthropic = bool(env.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_AUTH_TOKEN"))
-    return "gemini" if has_gemini and not has_anthropic else "anthropic"
+    return next((name for name in PROVIDERS if _has_key(name)), "anthropic")
 
 
 def configured_model() -> str:
-    default = DEFAULT_GEMINI_MODEL if configured_provider() == "gemini" else DEFAULT_MODEL
-    return os.environ.get("GREENLIGHT_MODEL", default)
+    return os.environ.get("GREENLIGHT_MODEL", PROVIDERS[configured_provider()][0])
+
+
+def key_variable() -> str:
+    """The environment variable to set for the configured provider."""
+    return PROVIDERS[configured_provider()][1][0]
 
 
 def credentials_present() -> bool:
     """A hint for the console. Anthropic can also use an `ant auth login` profile."""
-    env = os.environ
-    if configured_provider() == "gemini":
-        return bool(env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY"))
-    return bool(env.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_AUTH_TOKEN"))
+    return _has_key(configured_provider())
 
 
 def transport_from_env():
     effort = os.environ.get("GREENLIGHT_EFFORT", "medium")
     if configured_provider() == "gemini":
         return GeminiTransport(model=configured_model(), effort=effort)
+    if configured_provider() == "adaption":
+        return AdaptionTransport(model=configured_model(), effort=effort)
     return AnthropicTransport(model=configured_model(), effort=effort,
                               fallbacks=os.environ.get("GREENLIGHT_FALLBACKS", "1") != "0")
 

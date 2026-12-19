@@ -88,6 +88,7 @@ Without Docker, set `GREENLIGHT_SANDBOX=local`. Tests then run as a subprocess w
 |---|---|---|
 | Anthropic (default) | `ANTHROPIC_API_KEY`, or sign in with `ant auth login` | `claude-opus-5-5` |
 | Google Gemini | `GREENLIGHT_PROVIDER=gemini` and `GEMINI_API_KEY` | `gemini-4-hydrogen` |
+| Adaption (GLM, Qwen, DeepSeek, Gemma) | `GREENLIGHT_PROVIDER=adaption` and `ADAPTION_API_KEY` | `glm-5.2` |
 
 The provider is chosen automatically when only one provider's key is set. Keys are read from the environment only and never written to disk or logs.
 
@@ -95,9 +96,9 @@ The provider is chosen automatically when only one provider's key is set. Keys a
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GREENLIGHT_PROVIDER` | by key | `anthropic` or `gemini` |
+| `GREENLIGHT_PROVIDER` | by key | `anthropic`, `gemini` or `adaption` |
 | `GREENLIGHT_MODEL` | per provider | model id |
-| `GREENLIGHT_EFFORT` | `medium` | `low` … `max` (Gemini: thinking level) |
+| `GREENLIGHT_EFFORT` | `medium` | `low` … `max` (Gemini and Adaption: `xhigh` and `max` become `high`) |
 | `GREENLIGHT_FALLBACKS` | `1` | Anthropic: re-run a refused request on a fallback model |
 | `GREENLIGHT_MAX_COST_USD` | `2.0` | spend cap per run |
 | `GREENLIGHT_MAX_ATTEMPTS` | `3` | Fixer → Tester → Reviewer rounds |
@@ -202,7 +203,7 @@ The tests use a scripted model, so they need no API key and cost nothing. Everyt
 
 ```
 greenlight/
-  llm.py          model wrapper: Anthropic + Gemini, JSON schemas, retries, cost, spend cap
+  llm.py          model wrapper: Anthropic, Gemini, Adaption; JSON schemas, retries, cost, spend cap
   agents.py       Investigator, Fixer, Tester, Reviewer
   loop.py         the attempt loop, limits and escalation (CLI: python -m greenlight.loop)
   rules.py        the hard patch rules
@@ -228,5 +229,5 @@ scripts/          build/check cases, prepare Docker      tests/   test suite
 - **The rules are syntactic.** They catch deleted tests, removed or edited `assert` lines, and skip markers. A patch could still weaken a test indirectly, for example by changing a shared fixture or helper. The Reviewer's `tests_not_weakened` check covers that, but it is a model judgement, not a guarantee.
 - **Sandbox trade-offs.** Docker mode needs the Docker socket, which is root-equivalent on the host. Local mode has no network isolation.
 - **Small, synthetic cases.** The 16 cases are bugs we planted in our own small project. Results on them may not carry over to real projects.
-- **Prices are hard-coded.** Costs use a price table (Gemini prices read on 2026-12-17). An unknown model is priced at the highest rate, so the spend cap errs on the safe side.
+- **Prices are hard-coded.** Costs use a price table (Gemini prices read on 2026-12-17, Adaption on 2026-12-20). Adaption charges in credits, which are counted as 1 credit = $1 because its docs do not give a value. An unknown model is priced at the highest rate, so the spend cap errs on the safe side.
 - **One run at a time** per server.

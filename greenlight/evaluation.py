@@ -34,7 +34,7 @@ from pathlib import Path
 
 from greenlight import baseline, loop
 from greenlight.context import Limits
-from greenlight.llm import LLM, Budget, configured_model, configured_provider, credentials_present
+from greenlight.llm import LLM, Budget, configured_model, configured_provider, credentials_present, key_variable
 from greenlight.rules import check_patch, is_test_file
 from greenlight.sandbox import COPY_IGNORE, SandboxError, run_tests
 from greenlight.tools import ToolError, Workspace
@@ -45,9 +45,9 @@ SYSTEMS = ("greenlight", "baseline")
 FATAL_ERROR = re.compile(r"HTTP 40[13]\b|credentials found|API key found")
 
 
-# The provider's daily request limit. It says nothing about the system under test,
-# so the eval pauses and the interrupted run is done again on --resume.
-QUOTA_ERROR = re.compile(r"HTTP 429\b.*(per day limit|PerDay)", re.IGNORECASE | re.DOTALL)
+# The provider's daily request limit, or no credits left (402). It says nothing about the
+# system under test, so the eval pauses and the interrupted run is done again on --resume.
+QUOTA_ERROR = re.compile(r"HTTP 429\b.*(per day limit|PerDay)|HTTP 402\b", re.IGNORECASE | re.DOTALL)
 # The provider is overloaded and stayed so through every retry. Same treatment.
 OVERLOAD_ERROR = re.compile(r"\bHTTP 503\b")
 
@@ -275,7 +275,7 @@ def render_markdown(report: dict) -> str:
         commits = ", ".join(f"`{c}`" for c in dict.fromkeys(s["commit"] for s in cfg["sessions"]))
         lines.append(f"- Done in {len(cfg['sessions'])} sessions (commits {commits}), pausing when the provider could "
                      f"not serve requests. {cfg.get('interrupted_runs', 0)} run(s) of either system ended by its daily "
-                     "request limit (429) or overload (503) were done again from the start and are not counted; their "
+                     "request limit (429), credit limit (402) or overload (503) were done again from the start and are not counted; their "
                      "traces are in `interrupted/`. No other run was repeated.")
     lines.append("")
     return "\n".join(lines)
@@ -420,7 +420,7 @@ def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", onl
                 cause = _interruption(record)
                 if cause:
                     _set_aside(out_dir, trace)
-                    why = "daily request limit reached" if cause == "quota" else "the provider is overloaded (HTTP 503)"
+                    why = "the provider's daily request or credit limit is reached" if cause == "quota" else "the provider is overloaded (HTTP 503)"
                     message = (f"{why}; stopped at run {n} of {total}.\n"
                                f"Continue later: python eval.py --resume \"{out_dir}\"")
                     (out_dir / "PAUSED.txt").write_text(message + "\n", encoding="utf-8")
@@ -464,8 +464,7 @@ def main(argv=None) -> int:
     if not systems or set(systems) - set(SYSTEMS):
         parser.error(f"--systems must be from {SYSTEMS}")
     if not credentials_present():
-        key = "GEMINI_API_KEY" if configured_provider() == "gemini" else "ANTHROPIC_API_KEY"
-        print(f"No API key for provider {configured_provider()!r}: set {key}. Not starting, because every run "
+        print(f"No API key for provider {configured_provider()!r}: set {key_variable()}. Not starting, because every run "
               "would end in an error and the results would mean nothing.", file=sys.stderr)
         return 2
     limits = Limits.from_env()

@@ -200,7 +200,7 @@ def test_llm_ask_refusal():
 @pytest.fixture
 def clean_env(monkeypatch):
     for var in ("GREENLIGHT_PROVIDER", "GREENLIGHT_MODEL", "GEMINI_API_KEY", "GOOGLE_API_KEY",
-                "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+                "ADAPTION_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     return monkeypatch
 
@@ -231,5 +231,5 @@ def test_credentials_hint_follows_the_provider(clean_env):
 
 def test_bad_provider_is_rejected(clean_env):
     clean_env.setenv("GREENLIGHT_PROVIDER", "openai")
-    with pytest.raises(ModelError, match="anthropic or gemini"):
+    with pytest.raises(ModelError, match="anthropic, gemini or adaption"):
         configured_provider()

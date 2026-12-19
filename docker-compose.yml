@@ -13,6 +13,7 @@ services:
       - GREENLIGHT_EFFORT
       - ANTHROPIC_API_KEY
       - GEMINI_API_KEY
+      - ADAPTION_API_KEY
       # Limits (defaults: $2 per run, 3 attempts, 40 steps).
       - GREENLIGHT_MAX_COST_USD
       - GREENLIGHT_MAX_ATTEMPTS

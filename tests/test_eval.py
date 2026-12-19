@@ -253,7 +253,7 @@ def test_all_sixteen_cases_load():
 
 
 def test_main_refuses_to_run_without_a_key(monkeypatch, tmp_path, capsys):
-    for var in ("GREENLIGHT_PROVIDER", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+    for var in ("GREENLIGHT_PROVIDER", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ADAPTION_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     assert evaluation.main(["--out", str(tmp_path)]) == 2
     assert "No API key" in capsys.readouterr().err
