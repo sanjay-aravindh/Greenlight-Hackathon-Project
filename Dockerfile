@@ -23,6 +23,7 @@ RUN if ls /tmp/wheels/*.whl >/dev/null 2>&1; then \
 
 COPY greenlight greenlight
 COPY cases cases
+COPY drills drills
 COPY target_shop target_shop
 COPY scripts scripts
 COPY tests tests

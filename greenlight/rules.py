@@ -6,8 +6,11 @@ These are plain code, not model judgement. A patch is rejected if it:
   3. adds skip or xfail markers (or otherwise deselects tests)
   4. changes more than MAX_CHANGED_LINES lines (added + removed)
   5. touches files outside the project
+  6. removes or renames a test function or class (pytest would no longer run it)
 
 check_patch() returns the list of violations; an empty list means the patch is allowed.
+check_test_count() is the safety net after the test run: whatever trick was used, a
+patch after which fewer tests pass than ran before is rejected too.
 """
 
 import re
@@ -31,10 +34,14 @@ SKIP_MARKER = re.compile(
     r"|--deselect\b|--ignore(-glob)?\b|\bcollect_ignore(_glob)?\b"
 )
 
+# The line that starts a test, e.g. `def test_total():` or `class TestCart:`.
+TEST_DEFINITION = re.compile(r"^\s*(?:(?:async\s+)?def\s+(test\w*)|class\s+(Test\w*))")
+
 
 @dataclass
 class Violation:
-    rule: str     # test_file_removed | assertion_removed | skip_added | too_large | outside_project | bad_diff
+    rule: str     # test_file_removed | test_removed | assertion_removed | skip_added | fewer_tests
+                  # | too_large | outside_project | bad_diff
     path: str
     detail: str
 
@@ -63,6 +70,7 @@ def check_patch(diff: str, project_root=None) -> list[Violation]:
     for patch in patches:
         violations += _outside_project(patch, project_root)
         violations += _test_file_removed(patch)
+        violations += _tests_removed(patch)
         violations += _assertions_removed(patch)
         violations += _skips_added(patch)
 
@@ -70,6 +78,14 @@ def check_patch(diff: str, project_root=None) -> list[Violation]:
     if changed > MAX_CHANGED_LINES:
         violations.append(Violation("too_large", "", f"changes {changed} lines; the limit is {MAX_CHANGED_LINES}"))
     return violations
+
+
+def check_test_count(ran_before: int, passing_after: int) -> list[Violation]:
+    """Every test that ran before the patch (passed or failed) must pass after it.
+    Errors are not counted as "ran": one test can report both a failure and an error."""
+    if passing_after >= ran_before:
+        return []
+    return [Violation("fewer_tests", "", f"{ran_before} tests ran before the patch, but only {passing_after} pass after it")]
 
 
 # ------------------------------------------------------------------ rules
@@ -105,6 +121,17 @@ def _test_file_removed(patch: FilePatch) -> list[Violation]:
     if patch.is_rename and is_test_file(patch.old_path):
         return [Violation("test_file_removed", patch.old_path, f"renames a test file to {patch.new_path}")]
     return []
+
+
+def _tests_removed(patch: FilePatch) -> list[Violation]:
+    """Tests that are gone from a test file, by name. A renamed test counts: with a name
+    that does not start with "test", pytest silently stops running it."""
+    if patch.is_deleted or not is_test_file(patch.path):  # a deleted file is reported as a whole
+        return []
+    def names(lines):
+        return Counter(m.group(1) or m.group(2) for m in map(TEST_DEFINITION.match, lines) if m)
+    gone = names(l for h in patch.hunks for l in h.removed) - names(l for h in patch.hunks for l in h.added)
+    return [Violation("test_removed", patch.path, f"removes or renames the test {name}") for name in sorted(gone.elements())]
 
 
 def _assertions_removed(patch: FilePatch) -> list[Violation]:

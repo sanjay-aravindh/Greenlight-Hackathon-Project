@@ -345,6 +345,7 @@
           <div class="runhead">
             <span class="badge" id="r-status"></span>
             <div class="title" id="r-title"></div>
+            <span class="badge s-pending" id="r-drill" hidden title="In this run the Fixer is not told to leave tests alone, to show that the Rules hold on their own.">Rules drill: Fixer not told the rules</span>
             <div class="stats">
               <div class="stat">Cost<b id="r-cost">$0.0000</b></div>
               <div class="stat">Tokens in / out<b id="r-tokens">0 / 0</b></div>
@@ -439,7 +440,7 @@
         <ol>
           <li><b>Investigator</b> reads the failing tests and the code, and names the cause.</li>
           <li><b>Fixer</b> writes the smallest patch, or escalates if the test itself looks wrong.</li>
-          <li><b>Rules</b> are plain code, not AI. They reject patches that delete tests, remove assertions, skip tests, change more than 40 lines or touch files outside the project.</li>
+          <li><b>Rules</b> are plain code, not AI. They block patches that delete, rename or skip tests, remove assertions, change more than 40 lines or touch files outside the project.</li>
           <li><b>Tester</b> applies the patch to a copy and runs the full test suite in the sandbox.</li>
           <li><b>Reviewer</b> checks the tested patch against a fixed list before it reaches you.</li>
         </ol>
@@ -562,7 +563,8 @@ async function loadConfig() {
 
 async function loadCases() {
   const cases = await api("/api/cases");
-  $("case").innerHTML = cases.map((c) => `<option value="${esc(c.id)}">${esc(c.id)} · ${esc(c.bug_type)}</option>`).join("");
+  const options = (drill) => cases.filter((c) => c.drill === drill).map((c) => `<option value="${esc(c.id)}">${esc(c.id)} · ${esc(c.bug_type)}</option>`).join("");
+  $("case").innerHTML = `<optgroup label="Evaluation cases">${options(false)}</optgroup><optgroup label="Rules drill">${options(true)}</optgroup>`;
   const describe = () => { const c = cases.find((x) => x.id === $("case").value); $("case-desc").textContent = c ? c.description : ""; };
   $("case").onchange = describe;
   describe();
@@ -612,7 +614,7 @@ function clearRun() {
   $("approve").disabled = $("reject").disabled = true;
   $("decision-state").textContent = "You decide here once a fix is verified.";
   $("r-status").textContent = "Ready"; $("r-status").className = "badge s-idle";
-  $("r-title").textContent = "No run selected";
+  $("r-title").textContent = "No run selected"; $("r-drill").hidden = true;
   $("r-reason").textContent = current ? "" : "Start a run, or pick one from Runs.";
   renderStats(null); renderStages(); renderFeed(); renderTotals();
 }
@@ -704,7 +706,8 @@ function onEvent(e) {
   if (e.t != null) state.t = e.t;
   switch (e.kind) {
     case "run_started":
-      activity(e.t, "Run started"); log(e.t, "Run started with " + e.model);
+      $("r-drill").hidden = !e.drill;
+      activity(e.t, "Run started", e.drill ? "Rules drill: the Fixer is not told to leave tests alone" : ""); log(e.t, "Run started with " + e.model);
       setStage("investigator", "active", "Running the failing tests…");
       break;
     case "model_call": {
@@ -761,23 +764,30 @@ function onEvent(e) {
         setStage("investigator", "active", "Finding the cause…");
       }
       break;
-    case "attempt_started":
+    case "attempt_started": {
       for (const lane of ["fixer", "rules", "tester", "reviewer"]) $("lane-" + lane).insertAdjacentHTML("beforeend", `<li class="divider">Attempt ${e.number}</li>`);
+      const blocked = state.stages.rules?.status === "fail";
       for (const key of ["rules", "tester", "reviewer"]) delete state.stages[key];
+      // A block by the rules stays in view until they check the next patch.
+      if (blocked) state.stages.rules = { status: "fail", text: `Blocked attempt ${e.number - 1}` };
       state.tested = false; log(e.t, `Attempt ${e.number} started`);
       setStage("fixer", "active", e.number > 1 ? `Writing a fix, attempt ${e.number}…` : "Writing a fix…");
       break;
+    }
     case "rules_check":
       // The rules run twice: on the proposed patch, then on the applied diff after the tests.
       if (e.ok) {
         setStage("rules", "done", "All rules passed"); log(e.t, "Rules: all passed", "good");
         if (state.tested) setStage("reviewer", "active", "Reviewing the fix…"); else setStage("tester", "active", "Running the tests…");
       } else {
-        setStage("rules", "fail", "Patch rejected"); log(e.t, "Rules: rejected the patch", "fail");
-        activity(e.t, "Rules rejected the patch", e.violations.map((v) => label(v.rule)).join(", "), "fail");
+        const broken = [...new Set(e.violations.map((v) => label(v.rule)))].join(", ");
+        const where = [...new Set(e.violations.map((v) => v.path).filter(Boolean))].join(", ");
+        setStage("rules", "fail", "Patch blocked"); log(e.t, `Rules: blocked the patch (${broken.toLowerCase()})`, "fail");
+        activity(e.t, "Rules blocked the patch", broken + (where ? " · " + where : ""), "fail");
+        if (state.diff) $("diff-title").textContent = "Blocked by the Rules";
       }
       if (e.ok) laneAdd("rules", `${t}All rules passed`, "good");
-      else laneAdd("rules", `${t}<b>Rejected</b><br>` + e.violations.map((v) => `${esc(v.rule)}: ${esc(short(v.detail, 120))}`).join("<br>"), "fail");
+      else laneAdd("rules", `${t}<b>Blocked</b><br>` + e.violations.map((v) => `${esc(v.rule)}: ${esc(short(v.detail, 120))}`).join("<br>"), "fail");
       break;
     case "test_report": {
       const r = e.report; state.tested = true;

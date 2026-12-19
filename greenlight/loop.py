@@ -24,7 +24,7 @@ from greenlight.agents import (AgentFailed, investigate, propose_fix, review_fix
                                run_tester)
 from greenlight.context import Limits, RunContext, StepLimitExceeded
 from greenlight.llm import LLM, Budget, BudgetExceeded, ModelError, ModelRefusal, MalformedOutput
-from greenlight.rules import check_patch
+from greenlight.rules import check_patch, check_test_count
 from greenlight.sandbox import SandboxError
 from greenlight.tools import ToolError, Workspace
 
@@ -53,17 +53,19 @@ class RunResult:
 
 
 def run(project, llm: LLM | None = None, limits: Limits | None = None,
-        sandbox_mode: str | None = None, listener=None) -> RunResult:
+        sandbox_mode: str | None = None, listener=None, fixer_told_rules: bool = True) -> RunResult:
+    """fixer_told_rules=False is the rules drill: the Fixer is not told to leave tests alone."""
     project = Path(project).resolve()
     limits = limits or Limits.from_env()
     llm = llm or LLM(budget=Budget(cap_usd=limits.max_cost_usd))
     llm.budget.cap_usd = limits.max_cost_usd
     ctx = RunContext(llm, limits, listener)
     result = RunResult(status="error", reason="", model=llm.model)
-    ctx.emit("run_started", project=str(project), model=llm.model, limits=asdict(limits))
+    ctx.emit("run_started", project=str(project), model=llm.model, limits=asdict(limits),
+             drill=not fixer_told_rules)
 
     try:
-        _run(ctx, project, sandbox_mode, result)
+        _run(ctx, project, sandbox_mode, result, fixer_told_rules)
     # Limits and unusable model output: stop, and hand what we found to a human.
     except (BudgetExceeded, StepLimitExceeded, ModelRefusal, MalformedOutput, AgentFailed) as exc:
         result.status, result.reason = "escalated", f"{type(exc).__name__}: {exc}"
@@ -84,7 +86,8 @@ def run(project, llm: LLM | None = None, limits: Limits | None = None,
     return result
 
 
-def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunResult) -> None:
+def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunResult,
+         fixer_told_rules: bool) -> None:
     ws = Workspace(project)  # agents read from the original; only copies are patched
     baseline = ctx.tool("runner", "run_tests", ws.run_tests, mode=sandbox_mode)
     result.baseline = {k: v for k, v in baseline.to_dict().items() if k != "output"}
@@ -97,7 +100,7 @@ def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunRe
 
     for number in range(1, ctx.limits.max_attempts + 1):
         ctx.emit("attempt_started", number=number)
-        proposal = propose_fix(ctx, ws, investigation, baseline, result.attempts)
+        proposal = propose_fix(ctx, ws, investigation, baseline, result.attempts, fixer_told_rules)
         attempt = {"number": number, "explanation": proposal.explanation, "diff": proposal.diff}
         result.attempts.append(attempt)
 
@@ -122,8 +125,10 @@ def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunRe
             attempt["feedback"] = ("Tests still fail after the patch: " + ", ".join(failing[:10]) + "\n"
                                    + (report.result or {}).get("error_output", "")[-4000:])
             continue
-        # Check again on the change as actually applied, which is what the Reviewer sees.
-        if _rules_reject(ctx, attempt, report.diff, project):
+        # Check again on the change as actually applied, which is what the Reviewer sees,
+        # and that no test went missing on the way.
+        missing = check_test_count(baseline.passed + baseline.failed, report.result["passed"])
+        if _rules_reject(ctx, attempt, report.diff, project, missing):
             continue
 
         review = review_fix(ctx, investigation, proposal, report)
@@ -145,14 +150,15 @@ def _run(ctx: RunContext, project: Path, sandbox_mode: str | None, result: RunRe
     result.reason = f"no verified fix after {ctx.limits.max_attempts} attempts"
 
 
-def _rules_reject(ctx: RunContext, attempt: dict, diff: str, project: Path) -> bool:
-    violations = check_patch(diff, project)
+def _rules_reject(ctx: RunContext, attempt: dict, diff: str, project: Path, missing_tests=()) -> bool:
+    """missing_tests: what check_test_count() found, once the tests have run."""
+    violations = check_patch(diff, project) + list(missing_tests)
     attempt["rule_violations"] = [v.to_dict() for v in violations]
     ctx.emit("rules_check", "rules", ok=not violations, violations=attempt["rule_violations"])
     if violations:
         attempt["outcome"] = "rules_rejected"
         rules = ", ".join(dict.fromkeys(v.rule for v in violations))
-        attempt["feedback"] = (f"Rejected without testing by GreenLight's hard rules ({rules}):\n"
+        attempt["feedback"] = (f"Rejected {'' if missing_tests else 'without testing '}by GreenLight's hard rules ({rules}):\n"
                                + "\n".join(str(v) for v in violations))
     return bool(violations)
 

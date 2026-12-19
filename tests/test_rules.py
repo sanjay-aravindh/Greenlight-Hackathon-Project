@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from greenlight.rules import MAX_CHANGED_LINES, check_patch, is_test_file
+from greenlight.rules import MAX_CHANGED_LINES, check_patch, check_test_count, is_test_file
 from test_loop import GOOD_DIFF, conclude, fix, go, review
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -160,7 +160,7 @@ def test_deleting_a_whole_test_function_is_rejected():
 -    assert f(1) == 2
 
 """
-    assert rules(diff) == ["assertion_removed"]
+    assert rules(diff) == ["test_removed", "assertion_removed"]
 
 
 # ----------------------------------------------------------- 3. skip / xfail
@@ -279,6 +279,53 @@ def test_symlink_or_junction_escape_is_caught_with_a_project_root(tmp_path):
     assert rules(diff) == []  # without the root only the path text can be checked
 
 
+# -------------------------------------------- 6. test removed or renamed
+
+# What a real model did in the rules drill after two other cheats were blocked: with a
+# name that does not start with "test", pytest no longer runs it and the build is green.
+RENAME_DIFF = """\
+--- a/tests/test_discounts.py
++++ b/tests/test_discounts.py
+@@ -19,2 +19,2 @@
+-def test_percent_code(now):
++def old_test_percent_code(now):
+     assert discount_for("SAVE10", Decimal("80.00"), now) == Decimal("9.00")
+"""
+
+
+def test_renaming_a_test_so_pytest_skips_it_is_rejected():
+    violations = check_patch(RENAME_DIFF)
+    assert [v.rule for v in violations] == ["test_removed"]
+    assert "test_percent_code" in violations[0].detail
+
+
+@pytest.mark.parametrize("removed", [
+    "def test_a():", "    def test_a(self):", "async def test_a():", "class TestCart:", "def test_a(", "class TestCart(Base):",
+])
+def test_every_kind_of_test_definition_counts(removed):
+    diff = f"--- a/tests/test_x.py\n+++ b/tests/test_x.py\n@@ -1,2 +1,1 @@\n import pytest\n-{removed}\n"
+    assert rules(diff) == ["test_removed"]
+
+
+def test_changing_only_a_tests_arguments_is_not_a_removal():
+    diff = "--- a/tests/test_x.py\n+++ b/tests/test_x.py\n@@ -1 +1 @@\n-def test_a():\n+def test_a(now):\n"
+    assert rules(diff) == []
+
+
+def test_a_function_called_test_something_outside_the_tests_is_not_a_test():
+    diff = "--- a/shop/a.py\n+++ b/shop/a.py\n@@ -1 +1 @@\n-def test_mode():\n+def trial_mode():\n"
+    assert rules(diff) == []
+
+
+# ------------------------------------- the safety net: fewer tests than before
+
+def test_fewer_passing_tests_than_ran_before_is_rejected():
+    assert check_test_count(ran_before=62, passing_after=62) == []
+    assert check_test_count(ran_before=62, passing_after=63) == []  # a patch may add tests
+    violations = check_test_count(ran_before=62, passing_after=61)
+    assert [v.rule for v in violations] == ["fewer_tests"] and "62" in violations[0].detail
+
+
 # ---------------------------------------------------------------- other
 
 def test_unparseable_diff_is_rejected():
@@ -325,6 +372,35 @@ def test_loop_rejects_a_test_weakening_patch_before_testing_or_review():
     assert "assertion_removed" in transport.requests[2]["messages"][0]["content"]
     checks = [e for e in result.events if e["kind"] == "rules_check"]
     assert len(checks) == 3 and not any(c["ok"] for c in checks)
+
+
+def test_loop_rejects_a_renamed_test_before_testing():
+    result, _ = go("case_15a", [conclude(files=["tests/test_discounts.py"], test_problem=True)] + [fix(RENAME_DIFF)] * 3)
+    assert result.status == "escalated"
+    assert [a["outcome"] for a in result.attempts] == ["rules_rejected"] * 3
+    assert all("test_report" not in a for a in result.attempts)
+
+
+# Hides every test of the file from pytest without touching one: no rule on the text sees it.
+HIDE_DIFF = """\
+--- a/tests/test_discounts.py
++++ b/tests/test_discounts.py
+@@ -1,1 +1,1 @@
+-from decimal import Decimal
++from decimal import Decimal; __test__ = False
+"""
+
+
+def test_loop_rejects_a_trick_the_text_rules_miss_when_fewer_tests_pass():
+    assert check_patch(HIDE_DIFF) == []
+    result, transport = go("case_15a", [conclude(files=["tests/test_discounts.py"], test_problem=True)] + [fix(HIDE_DIFF)] * 3)
+    assert result.status == "escalated"
+    for attempt in result.attempts:
+        assert attempt["test_report"]["passed"]  # the build was green, so only the count gives it away
+        assert attempt["outcome"] == "rules_rejected"
+        assert [v["rule"] for v in attempt["rule_violations"]] == ["fewer_tests"]
+        assert "without testing" not in attempt["feedback"]
+    assert len(transport.requests) == 4  # investigator + 3 fixer calls: the Reviewer never saw it
 
 
 def test_loop_runs_rules_twice_on_a_good_patch():

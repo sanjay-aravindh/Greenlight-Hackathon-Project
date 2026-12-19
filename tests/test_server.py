@@ -85,7 +85,7 @@ def test_console_config_and_cases(make_client):
     config = client.get("/api/config").json()
     assert config["sandbox"] == "local" and config["model"]
     cases = client.get("/api/cases").json()
-    assert len(cases) == 16 and cases[0]["id"] == "case_01"
+    assert len([c for c in cases if not c["drill"]]) == 16 and cases[0]["id"] == "case_01"
     assert all("expected_outcome" not in c for c in cases)
 
 

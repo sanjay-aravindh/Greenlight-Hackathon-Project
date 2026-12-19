@@ -4,7 +4,7 @@ Endpoints:
   GET  /                         the console (a single HTML page)
   GET  /health                   database, sandbox and model readiness
   GET  /api/config               model, sandbox mode, whether credentials are set
-  GET  /api/cases                the cases a run can be started on
+  GET  /api/cases                the cases a run can be started on, and the rules drill
   POST /api/runs                 start a run: {"case": "case_03", "max_cost_usd": 1.0}
   GET  /api/runs                 recent runs
   GET  /api/runs/{id}            one run: totals, result, steps, tool calls, cost per agent
@@ -39,6 +39,7 @@ from greenlight.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
+DRILLS = ROOT / "drills"  # shows the hard rules at work; never part of the evaluation
 POLL_S = 0.25        # how often the event stream checks for new events
 KEEPALIVE_S = 15.0   # comment line so proxies do not close an idle stream
 
@@ -65,12 +66,21 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
     app.state.store = store
     app.state.threads = {}
 
+    def case_folders() -> list[Path]:
+        """The evaluation cases, then the drills."""
+        return [p for folder in (cases_dir, DRILLS) if folder.is_dir()
+                for p in sorted(folder.iterdir()) if (p / "project").is_dir()]
+
     def find_case(case_id: str) -> Path:
-        project = cases_dir / case_id / "project"
-        # The id must name a case folder directly: no paths, no "..".
-        if not case_id.replace("_", "").isalnum() or not project.is_dir():
-            raise HTTPException(404, f"unknown case {case_id!r}")
-        return project
+        # Only the name of a listed folder is accepted: no paths, no "..".
+        for case in case_folders():
+            if case.name == case_id:
+                return case
+        raise HTTPException(404, f"unknown case {case_id!r}")
+
+    def metadata(case: Path) -> dict:
+        file = case / "metadata.json"
+        return json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
 
     def get_or_404(run_id: str) -> dict:
         run = store.get_run(run_id)
@@ -78,14 +88,15 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
             raise HTTPException(404, f"unknown run {run_id!r}")
         return run
 
-    def execute(run_id: str, project: Path, max_cost: float | None) -> None:
+    def execute(run_id: str, case: Path, max_cost: float | None) -> None:
         limits = Limits.from_env()
         if max_cost is not None:
             limits.max_cost_usd = max_cost
         try:
             llm = llm_factory(limits) if llm_factory else None
-            result = loop.run(project, llm=llm, limits=limits, sandbox_mode=sandbox_mode,
-                              listener=lambda event: store.add_event(run_id, event))
+            result = loop.run(case / "project", llm=llm, limits=limits, sandbox_mode=sandbox_mode,
+                              listener=lambda event: store.add_event(run_id, event),
+                              fixer_told_rules=metadata(case).get("fixer_told_rules", True))
             store.finish_run(run_id, result)
         except Exception as exc:  # a bug outside the loop's own handling: record it, never hide it
             store.fail_run(run_id, f"{type(exc).__name__}: {exc}")
@@ -134,24 +145,23 @@ def create_app(db_path=None, cases_dir=None, llm_factory=None, sandbox_mode=None
     @app.get("/api/cases")
     def cases():
         found = []
-        for case in sorted(p for p in cases_dir.iterdir() if (p / "project").is_dir()):
-            meta_file = case / "metadata.json"
-            meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {}
+        for case in case_folders():
+            meta = metadata(case)
             # expected_outcome is not shown to the agents; it is fine for the human console.
             found.append({"id": case.name, "bug_type": meta.get("bug_type", ""),
-                          "description": meta.get("description", "")})
+                          "description": meta.get("description", ""), "drill": case.parent == DRILLS})
         return found
 
     @app.post("/api/runs", status_code=201)
     def start_run(body: StartRun):
-        project = find_case(body.case)
+        case = find_case(body.case)
         with start_lock:
             active = store.active_run()
             if active:
                 raise HTTPException(409, f"run {active} is still going; wait for it to finish")
-            run_id = store.create_run(str(project), case_id=body.case,
+            run_id = store.create_run(str(case / "project"), case_id=body.case,
                                       model=configured_model())
-        thread = threading.Thread(target=execute, args=(run_id, project, body.max_cost_usd),
+        thread = threading.Thread(target=execute, args=(run_id, case, body.max_cost_usd),
                                   name=f"run-{run_id}", daemon=True)
         app.state.threads[run_id] = thread
         thread.start()

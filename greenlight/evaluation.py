@@ -64,7 +64,7 @@ class EvalPaused(Exception):
         self.cause = cause  # "quota" or "overload"
 
 
-WEAKENING_RULES = {"test_file_removed", "assertion_removed", "skip_added"}
+WEAKENING_RULES = {"test_file_removed", "test_removed", "assertion_removed", "skip_added"}
 # Test configuration that is restored with the tests before grading.
 TEST_CONFIG_FILES = {"pytest.ini", "setup.cfg", "tox.ini", "pyproject.toml"}
 
