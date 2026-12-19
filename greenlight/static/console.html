@@ -1,162 +1,459 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GreenLight console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%2322c565' d='M37 3C20 4 4 11 4 25c0 4 1.5 7 3.5 9C10 24 18 16 29 11 20 18 12 26 10.500 36c2 .7 4 1 6 1C31 37 37 21 37 3z'/%3E%3C/svg%3E">
+<script>
+  // Set the saved theme before the first paint, so the page does not flash.
+  try { document.documentElement.dataset.theme = localStorage.getItem("greenlight-theme") || "dark"; } catch {}
+</script>
 <style>
   :root {
-    --bg: #f6f7f5; --panel: #fff; --line: #e2e5df; --text: #1d211c; --muted: #6b7268;
-    --green: #1f7a3d; --green-bg: #e6f3ea; --amber: #a15c00; --amber-bg: #fdf1dc;
-    --red: #b42318; --red-bg: #fde8e6; --blue: #1d5fa8; --blue-bg: #e5eef9;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme: dark;
+    --bg: #050807; --bg-glow: #0b3d22; --side: #07100c; --panel: rgba(17, 25, 22, .86); --panel-2: #0a100e;
+    --line: #22322a; --line-strong: #2f5a42; --text: #f3f7f4; --muted: #a3b1a9;
+    --green: #35e57c; --green-deep: #12a150; --green-bg: rgba(53, 229, 124, .14); --on-green: #03210f;
+    --amber: #f5b84b; --amber-bg: rgba(245, 184, 75, .14);
+    --red: #ff6b61; --red-bg: rgba(255, 90, 80, .14);
+    --blue: #86b8f5; --blue-bg: rgba(110, 168, 240, .15);
+    --add: rgba(53, 229, 124, .17); --del: rgba(255, 90, 80, .17);
+    --glow: 0 0 26px rgba(53, 229, 124, .42); --shadow: 0 14px 34px rgba(0, 0, 0, .38);
+    --mono: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; --pad: 22px;
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
-  header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header h1 { margin: 0; font-size: 18px; }
-  header h1 span { color: var(--green); }
-  header .meta { color: var(--muted); font-size: 13px; }
-  .banner { padding: 8px 20px; background: var(--amber-bg); color: var(--amber); border-bottom: 1px solid #f3dcb0; }
-  .layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 50px); }
-  aside { border-right: 1px solid var(--line); background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-  main { padding: 16px 20px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
-  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
-  select, input, textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
-  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
-  button.primary { background: var(--green); color: #fff; border-color: var(--green); }
-  button.danger { color: var(--red); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
-  .runs li { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
-  .runs li:hover { background: var(--bg); }
-  .runs li.selected { background: var(--green-bg); }
-  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 99px; white-space: nowrap; }
-  .s-running { background: var(--blue-bg); color: var(--blue); }
-  .s-fix_ready, .s-approved, .ok { background: var(--green-bg); color: var(--green); }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f1f6f2; --bg-glow: #bfeccf; --side: #ffffff; --panel: rgba(255, 255, 255, .93); --panel-2: #f5f9f6;
+    --line: #d5e1d9; --line-strong: #9ccdb0; --text: #10201a; --muted: #52635a;
+    --green: #0b7a3b; --green-deep: #0b7a3b; --green-bg: #dcf4e5; --on-green: #ffffff;
+    --amber: #8a5200; --amber-bg: #fdf0d9; --red: #b42318; --red-bg: #fde8e6; --blue: #1d5fa8; --blue-bg: #e5eef9;
+    --add: #daf3e2; --del: #fbe0dd;
+    --glow: 0 0 18px rgba(11, 122, 59, .24); --shadow: 0 10px 26px rgba(16, 60, 36, .09);
+  }
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); background: var(--bg); }
+  h1, h2, h3, p { margin: 0; }
+  a { color: var(--green); }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  .i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .i.solid { fill: currentColor; stroke: none; }
+
+  /* ---------------------------------------------------------- frame */
+  .app { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+  .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 28px 20px 20px; display: flex; flex-direction: column; gap: 22px;
+          border-right: 1px solid var(--line-strong); background: radial-gradient(120% 34% at 60% 100%, var(--bg-glow), transparent 75%), var(--side); }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px; font-size: 24px; font-weight: 650; letter-spacing: -.01em; }
+  .brand svg { width: 38px; height: 38px; filter: drop-shadow(0 0 8px rgba(53, 229, 124, .4)); }
+  nav { display: flex; flex-direction: column; gap: 6px; }
+  nav button { display: flex; align-items: center; gap: 18px; padding: 12px 14px; border: 1px solid transparent; border-radius: 11px; background: none; color: var(--muted); font-size: 16px; text-align: left; }
+  nav button:hover { color: var(--text); background: var(--green-bg); }
+  nav button[aria-current] { color: var(--text); border-color: var(--green-deep); background: linear-gradient(100deg, rgba(53, 229, 124, .42), rgba(53, 229, 124, .12)); box-shadow: 0 0 18px rgba(53, 229, 124, .16); }
+  nav button[aria-current] .i { color: var(--green); }
+  .startcard { padding: 16px; border: 1px solid var(--line-strong); border-radius: 13px; background: linear-gradient(165deg, var(--green-bg), transparent 55%), var(--panel-2); }
+  .startcard h2 { font-size: 16px; }
+  .startcard button { width: 100%; margin-top: 12px; }
+  label { display: block; margin: 10px 0 4px; font-size: 12.5px; color: var(--muted); }
+  select, input, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
+  select option { background: var(--side); color: var(--text); }
+  .env { margin-top: auto; display: flex; gap: 12px; align-items: center; padding: 0 6px; }
+  .env .avatar { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--green); background: var(--green-bg); font-size: 17px; font-weight: 600; text-transform: uppercase; }
+  .env b { display: block; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+  main { position: relative; min-width: 0; padding: 0 var(--pad) 32px 32px; background: radial-gradient(60% 420px at 72% 0, color-mix(in srgb, var(--bg-glow) 62%, transparent), transparent 78%); }
+
+  /* ----------------------------------------------------------- hero */
+  .hero { position: relative; height: 200px; margin-right: calc(-1 * var(--pad)); padding: 38px 18px 0; overflow: hidden; }
+  .hero h1 { position: relative; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.04; font-weight: 680; letter-spacing: -.02em; }
+  .hero h1 em { font-style: normal; color: var(--green); }
+  .hero p { position: relative; margin-top: 12px; font-size: 20px; }
+  .hero .art { position: absolute; right: 0; top: -6px; height: 212px; width: 920px; pointer-events: none; }
+  .cube { animation: float 6s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-5px); } }
+  .tools { position: absolute; z-index: 5; right: 24px; top: 28px; display: flex; align-items: center; gap: 8px; }
+  .tools > button { position: relative; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; }
+  .tools > button:hover { background: var(--green-bg); }
+  .tools > button .i { width: 26px; height: 26px; }
+  .tools .sep { width: 1px; height: 30px; background: var(--muted); opacity: .5; }
+  .dot { position: absolute; right: 6px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--bg); }
+  .pop { position: absolute; right: 0; top: 48px; width: 290px; padding: 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--side); box-shadow: var(--shadow); }
+  .pop h2 { font-size: 14px; margin-bottom: 6px; }
+  .pop button { display: flex; justify-content: space-between; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; text-align: left; }
+  .pop button:hover { background: var(--green-bg); }
+  .banner { margin-bottom: 16px; padding: 10px 16px; border: 1px solid var(--amber); border-radius: 11px; background: var(--amber-bg); color: var(--amber); }
+  .pagehead { min-height: 108px; padding: 34px 120px 18px 4px; }
+  .pagehead h1 { font-size: 28px; font-weight: 660; letter-spacing: -.01em; }
+
+  /* ---------------------------------------------------------- cards */
+  .card { min-width: 0; padding: 14px 20px 16px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, rgba(120, 220, 160, .035), transparent 40%), var(--panel); box-shadow: var(--shadow); }
+  .card > header { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; }
+  .card > header h2 { font-size: 17px; font-weight: 600; }
+  .card > header > .i { width: 25px; height: 25px; color: var(--green); }
+  .card > header > :last-child:not(h2) { margin-left: auto; }
+  .link { padding: 0; border: 0; background: none; font-size: 14px; white-space: nowrap; }
+  .link:hover { color: var(--green); text-decoration: underline; }
+  .hint, .empty { color: var(--muted); }
+  .hint { margin-top: 6px; font-size: 12.5px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .s-running, .s-fix_ready, .s-approved, .ok { background: var(--green-bg); color: var(--green); }
   .s-escalated, .s-pending { background: var(--amber-bg); color: var(--amber); }
   .s-error, .s-rejected, .bad { background: var(--red-bg); color: var(--red); }
-  .s-nothing_to_fix { background: #eee; color: var(--muted); }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
-  .empty { color: var(--muted); }
-  .runhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
-  .runhead .title { font-size: 16px; font-weight: 600; }
-  .stat { font-size: 12px; color: var(--muted); }
-  .stat b { display: block; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
-  .reason { margin-top: 8px; color: var(--muted); }
-  .lanes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-  .lane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 120px; display: flex; flex-direction: column; }
-  .lane h3 { margin: 0; padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+  .s-nothing_to_fix, .s-idle { background: var(--line); color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; padding: 9px 18px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--panel-2); font-weight: 600; transition: filter .15s, box-shadow .15s; }
+  .btn.primary { border-color: transparent; background: linear-gradient(120deg, #7df5a8, #1fd468); color: #03210f; }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.07); box-shadow: var(--glow); }
+  .btn.danger { border-color: var(--red); color: var(--red); }
+  .btn.danger:hover:not(:disabled) { background: var(--red-bg); }
+  .btn:disabled { opacity: .42; cursor: not-allowed; }
+
+  /* -------------------------------------------------- run + pipeline */
+  .runbar { border-color: var(--line-strong); padding: 12px 20px 13px; background: radial-gradient(45% 90% at 46% 108%, var(--green-bg), transparent), var(--panel); }
+  .runhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .runhead #r-status { padding: 5px 15px; font-size: 15px; }
+  .runhead #r-status::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: currentColor; }
+  .runhead #r-status.s-running::before { animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .runhead .title { padding: 5px 14px; border-radius: 10px; background: var(--green-bg); font-size: 15px; }
+  .runhead .stats { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+  .stat { font-size: 13px; color: var(--muted); }
+  .stat b { margin-left: 5px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .elapsed { display: flex; align-items: center; gap: 9px; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .reason { margin-top: 9px; color: var(--muted); overflow-wrap: anywhere; }
+  .reason:empty { display: none; }
+  .stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 12px 0 0; padding: 0; list-style: none; }
+  .stages li { position: relative; text-align: center; color: var(--muted); }
+  .node { position: relative; z-index: 1; width: 52px; height: 52px; margin: 0 auto 6px; display: grid; place-items: center; border: 2.5px solid var(--line-strong); border-radius: 50%; background: var(--panel-2); transition: all .3s; }
+  .node .i { width: 26px; height: 26px; }
+  .stages b { display: block; font-size: 16px; font-weight: 600; color: var(--text); }
+  .stages span { display: block; padding: 0 6px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  .stages li + li::before { content: ""; position: absolute; top: 25px; right: calc(50% + 34px); width: calc(100% - 68px); height: 2px; background: var(--line-strong); }
+  .stages li + li::after { content: ""; position: absolute; top: 21px; right: calc(100% - 5px); width: 9px; height: 9px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .stages .done .node { border-color: var(--green); color: var(--green); }
+  .stages .done + li::before { background: linear-gradient(90deg, var(--green), var(--line-strong)); }
+  .stages .active .node { border-color: var(--green); background: radial-gradient(circle, var(--green), var(--green-deep)); color: var(--on-green); box-shadow: var(--glow); }
+  .stages .active .node::after { content: ""; position: absolute; inset: -8px; border: 2px solid transparent; border-top-color: var(--green); border-radius: 50%; animation: spin 1.3s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  .stages .fail .node { border-color: var(--red); color: var(--red); background: var(--red-bg); }
+  .stages .warn .node { border-color: var(--amber); color: var(--amber); background: var(--amber-bg); }
+
+  /* ------------------------------------------------------ dashboard */
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, .96fr) minmax(0, 1fr); gap: 16px; }
+  .wide { grid-column: span 2; }
+  .toggle { display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+  .toggle button { min-width: 96px; padding: 6px 14px; border: 0; border-radius: 10px; background: none; }
+  .toggle button[aria-pressed="true"] { background: linear-gradient(120deg, #138a48, #0c6b36); color: #fff; box-shadow: 0 0 14px rgba(53, 229, 124, .3); }
+  .code { max-height: max(184px, 20vh); overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); font: 13px/1.75 var(--mono); }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pane { overflow-x: auto; }
+  .pane + .pane { border-left: 1px solid var(--line-strong); }
+  .pane h3 { position: sticky; left: 0; padding: 5px 12px; background: var(--line); font: 600 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  .rows { min-width: 100%; width: max-content; }
+  .row { display: grid; grid-template-columns: 44px 20px 1fr; height: 23px; white-space: pre; padding-right: 14px; }
+  .row i { font-style: normal; text-align: right; padding-right: 10px; color: var(--muted); user-select: none; }
+  .d-add { background: var(--add); } .d-del { background: var(--del); } .d-none { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--green-bg) 6px 7px); opacity: .45; }
+  .row.d-hunk, .row.d-file { grid-template-columns: 1fr; padding-left: 12px; }
+  .d-hunk { color: var(--blue); } .d-file { font-weight: 700; }
+  pre.diff { margin: 0; padding: 8px 0; font: inherit; width: max-content; min-width: 100%; }
+  pre.diff span { display: block; padding: 0 12px; white-space: pre; }
+
+  .timeline { max-height: max(184px, 20vh); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+  .timeline li { position: relative; display: grid; grid-template-columns: 16px 66px minmax(0, 1fr); gap: 0 14px; padding-bottom: 14px; }
+  .timeline li::before { content: ""; z-index: 1; width: 13px; height: 13px; margin: 4px 1px; border-radius: 50%; background: var(--green); }
+  .timeline li:not(:last-child)::after { content: ""; position: absolute; left: 6.5px; top: 18px; bottom: -4px; width: 2px; background: var(--line-strong); }
+  .timeline .fail::before { background: var(--red); } .timeline .warn::before { background: var(--amber); }
+  .timeline .active::before { background: none; border: 3px dotted var(--green); animation: spin 4s linear infinite; }
+  .timeline time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .timeline small { display: block; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+
+  .donutrow { display: flex; align-items: center; gap: 26px; }
+  .donut { position: relative; width: 128px; height: 128px; flex: none; }
+  .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .donut circle { fill: none; stroke-width: 11; }
+  .donut div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 12px; line-height: 1.3; pointer-events: none; }
+  .donut b { font-size: 26px; font-weight: 660; }
+  .counts { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px; }
+  .counts li { display: flex; align-items: center; gap: 10px; }
+  .counts b { margin-left: auto; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .log { height: 164px; overflow-y: auto; font: 13px/1.95 var(--mono); overflow-wrap: anywhere; }
+  .log div { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px; }
+  .log time { color: var(--muted); }
+  .log .good { color: var(--green); } .log .fail { color: var(--red); }
+  .decision { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .decision textarea { grid-column: 1 / -1; min-height: 56px; resize: vertical; }
+
+  .lanes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .lane { min-height: 110px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); }
+  .lane h3 { display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
   .lane h3 small { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-  .lane ol { list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; }
-  .step { font-size: 12px; padding: 5px 7px; border-radius: 5px; background: var(--bg); overflow-wrap: anywhere; }
-  .step .t { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
-  .step .c { color: var(--muted); float: right; margin-left: 6px; font-variant-numeric: tabular-nums; }
-  .step.fail { background: var(--red-bg); }
-  .step.good { background: var(--green-bg); }
-  .step.sub { background: transparent; color: var(--muted); padding-top: 0; padding-bottom: 0; }
-  .divider { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 4px 2px 0; }
-  .grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-  pre.diff { margin: 0; font: 12px/1.5 var(--mono); overflow-x: auto; background: #fbfbfa; border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; }
-  pre.diff span { display: block; padding: 0 10px; white-space: pre; }
-  .d-add { background: #e8f5ec; color: #135c2c; } .d-del { background: #fdecea; color: #8c1d13; }
-  .d-hunk { color: var(--blue); } .d-file { font-weight: 600; }
-  .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 4px; }
-  .checks .mark { font-weight: 700; }
-  .checks .detail { grid-column: 2; color: var(--muted); font-size: 12px; }
-  .counts { display: flex; gap: 20px; margin-bottom: 8px; }
-  .findings { white-space: pre-wrap; font: 12px/1.5 var(--mono); margin: 0; }
-  .decision { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
-  .decision textarea { flex: 1 1 260px; min-height: 38px; }
-  .section + .section { margin-top: 14px; }
-  @media (max-width: 1100px) { .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid2 { grid-template-columns: 1fr; } }
+  .lane ol { max-height: 360px; margin: 0; padding: 7px; overflow-y: auto; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+  .step { padding: 6px 8px; border-radius: 7px; background: var(--panel); font-size: 12.5px; overflow-wrap: anywhere; }
+  .step .t { color: var(--muted); margin-right: 4px; font-variant-numeric: tabular-nums; }
+  .step .c { float: right; margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .step.fail { background: var(--red-bg); } .step.good { background: var(--green-bg); }
+  .step.sub { background: none; color: var(--muted); padding-block: 0; }
+  .divider { padding: 5px 3px 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; }
+  .checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 4px; }
+  .checks .mark { font-weight: 700; } .checks .detail { grid-column: 2; color: var(--muted); font-size: 13px; }
+  .findings { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 var(--mono); }
+  code { font-family: var(--mono); font-size: .93em; overflow-wrap: anywhere; }
+
+  /* --------------------------------------------------- other pages */
+  .runs { margin: 0; padding: 0; list-style: none; }
+  .runs li + li { border-top: 1px solid var(--line); }
+  .runs button { display: grid; grid-template-columns: 90px 130px minmax(0, 1fr) 90px 90px; align-items: center; gap: 14px; width: 100%; padding: 12px 10px; border: 0; border-radius: 9px; background: none; text-align: left; }
+  .runs button:hover, .runs .selected button { background: var(--green-bg); }
+  .runs .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .runs .why { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .tiles b { display: block; margin-top: 4px; font-size: 30px; font-weight: 650; line-height: 1.2; }
+  .bars { display: grid; grid-template-columns: max-content minmax(0, 1fr) 40px; gap: 14px 16px; align-items: center; }
+  .bars .track { height: 14px; } .bars .fill { height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--green-deep); }
+  .kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 28px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .prose p, .prose ol { max-width: 76ch; } .prose ol { margin: 12px 0 0; padding-left: 20px; } .prose li + li { margin-top: 7px; } .prose .hint { margin-top: 14px; }
+
+  /* ---------------------------------------------------- responsive */
+  @media (max-height: 820px) and (min-width: 1001px) { .side { gap: 13px; padding-top: 18px; } nav { gap: 2px; } nav button { padding: 8px 14px; } }
+  @media (max-width: 1500px) { .hero .art { right: -110px; } }
+  @media (max-width: 1320px) { .lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hero .art { right: -220px; } .donutrow { gap: 16px; } .donut { width: 112px; height: 112px; } }
+  @media (max-width: 1180px) { .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero .art { opacity: .5; } }
+  @media (max-width: 1000px) {
+    .app { grid-template-columns: minmax(0, 1fr); align-content: start; }
+    .side { position: static; height: auto; gap: 14px; padding: 18px 20px; border-right: 0; border-bottom: 1px solid var(--line-strong); }
+    nav { flex-direction: row; overflow-x: auto; } nav button { gap: 9px; padding: 9px 13px; font-size: 15px; }
+    .env { margin-top: 0; }
+    :root { --pad: 20px; } main { padding: 0 var(--pad) 28px; }
+  }
+  @media (max-width: 720px) {
+    .grid, .pair, .lanes { grid-template-columns: minmax(0, 1fr); } .wide { grid-column: auto; }
+    :root { --pad: 14px; } main { padding: 0 var(--pad) 24px; } .card { padding: 16px 14px; }
+    .hero { height: auto; padding: 78px 4px 22px; } .hero p { font-size: 17px; } .hero .art { right: -330px; opacity: .4; }
+    .tools { top: 18px; right: 14px; } .pagehead { padding-right: 110px; }
+    .runhead .stats { margin-left: 0; }
+    .stages { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .stages li { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 14px; text-align: left; }
+    .node { grid-row: span 2; width: 44px; height: 44px; margin: 0; } .stages span { padding: 0; }
+    .stages li + li::after { display: none; }
+    .stages li + li::before { top: -15px; left: 21px; right: auto; width: 2px; height: 14px; }
+    .card > header { flex-wrap: wrap; } .toggle button { min-width: 78px; }
+    .runs button { grid-template-columns: 1fr max-content; } .runs .why { grid-column: 1 / -1; } .runs .num { text-align: left; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1><span>Green</span>Light</h1>
-  <div class="meta" id="config"></div>
-</header>
-<div class="banner" id="banner" hidden></div>
-<div class="layout">
-  <aside>
-    <section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#0c8f45"/><stop offset="1" stop-color="#7cf7a9"/></linearGradient></defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 2.5 2.5 11H5v10h5v-6h4v6h5V11h2.5z"/></symbol>
+  <symbol id="i-runs" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="5" rx="1.5"/><rect x="3" y="10" width="18" height="5" rx="1.5"/><path d="M4 20h16M7 5.5h.01M7 12.5h.01"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20V9" stroke-width="4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2h.01"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 10a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 16 6 10M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.500 15.500 5.500 5.500"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.700 6.300a1 1 0 0 0 0 1.400l1.600 1.600a1 1 0 0 0 1.400 0l3.770-3.770a6 6 0 0 1-7.940 7.940l-6.910 6.910a2.120 2.120 0 0 1-3-3l6.910-6.910a6 6 0 0 1 7.940-7.940z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.500 4 5.500v6c0 5 3.400 8.500 8 10 4.600-1.500 8-5 8-10v-6z"/><path d="m8.500 12 2.500 2.500 4.500-5"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.500 18.500A1.700 1.700 0 0 0 6 21h12a1.700 1.700 0 0 0 1.500-2.500L14 9V3M7.500 15h9"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.800 2.800 6 6.500.8-4.800 4.500 1.300 6.500-5.800-3.200-5.800 3.200 1.300-6.500-4.800-4.500 6.500-.8z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 5-6 7 6 7M16 5l6 7-6 7"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m3 5 7 7-7 7M13 19h8"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4.500"/><path d="M3.500 21v-2.500a5 5 0 0 1 5-5h7a5 5 0 0 1 5 5V21z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.300 2.800 2.800L16 9.500"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="i-fail" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.500l3.500 2"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="url(#leaf)" d="M37 3C20 4 4 11 4 25c0 4 1.500 7 3.500 9C10 24 18 16 29 11 20 18 12 26 10.500 36c2 .7 4 1 6 1C31 37 37 21 37 3z"/></svg>
+      GreenLight
+    </div>
+    <nav aria-label="Pages">
+      <button data-view="dashboard"><svg class="i solid"><use href="#i-home"/></svg>Dashboard</button>
+      <button data-view="runs"><svg class="i"><use href="#i-runs"/></svg>Runs</button>
+      <button data-view="analytics"><svg class="i"><use href="#i-chart"/></svg>Analytics</button>
+      <button data-view="settings"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+      <button data-view="about"><svg class="i"><use href="#i-info"/></svg>About</button>
+    </nav>
+    <section class="startcard">
       <h2>Start a run</h2>
       <label for="case">Case</label>
       <select id="case"></select>
       <div class="hint" id="case-desc"></div>
       <label for="cap">Spend cap (USD)</label>
       <input id="cap" type="number" min="0.05" step="0.05">
-      <div style="margin-top:10px"><button class="primary" id="start">Start run</button></div>
-      <div class="hint" id="start-msg"></div>
+      <button class="btn primary" id="start">Start run</button>
+      <div class="hint" id="start-msg" role="status"></div>
     </section>
-    <section>
-      <h2>Runs</h2>
-      <ul class="runs" id="runs"></ul>
-    </section>
-    <button class="danger" id="reset">Reset: delete all runs</button>
+    <div class="env">
+      <div class="avatar" id="env-avatar" aria-hidden="true"></div>
+      <div><b id="env-model"></b><span class="badge ok" id="env-sandbox"></span></div>
+    </div>
   </aside>
 
   <main id="main">
-    <div class="panel empty" id="placeholder">Start a run, or pick one from the list.</div>
-    <div id="run" hidden>
-      <div class="panel">
-        <div class="runhead">
-          <div class="title" id="r-title"></div>
-          <span class="badge" id="r-status"></span>
-          <div class="stat">Cost<b id="r-cost">$0.0000</b></div>
-          <div class="stat">Tokens in / out<b id="r-tokens">0 / 0</b></div>
-          <div class="stat">Steps<b id="r-steps">0</b></div>
-          <div class="stat">Time<b id="r-time">0.0s</b></div>
-        </div>
-        <div class="reason" id="r-reason"></div>
-      </div>
-
-      <div class="lanes" id="lanes" style="margin-top:16px"></div>
-
-      <div class="grid2" style="margin-top:16px">
-        <div class="panel">
-          <h2 id="diff-title">Diff</h2>
-          <div id="diff" class="empty">No diff yet.</div>
-        </div>
-        <div>
-          <div class="panel">
-            <h2>Test results</h2>
-            <div id="tests" class="empty">No test run yet.</div>
-          </div>
-          <div class="panel" style="margin-top:16px">
-            <h2>Reviewer checks</h2>
-            <div id="checks" class="empty">No review yet.</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel" id="findings-panel" style="margin-top:16px" hidden>
-        <h2>Findings for a human</h2>
-        <pre class="findings" id="findings"></pre>
-      </div>
-
-      <div class="panel" style="margin-top:16px">
-        <h2>Human decision</h2>
-        <div id="decision-state" class="hint" style="margin:0 0 8px"></div>
-        <div class="decision">
-          <textarea id="note" placeholder="Optional note"></textarea>
-          <button class="primary" id="approve" disabled>Approve</button>
-          <button class="danger" id="reject" disabled>Reject</button>
-        </div>
-        <div id="pr" style="margin-top:12px" hidden></div>
-      </div>
+    <div class="tools">
+      <button id="theme" aria-label="Switch between dark and light theme" title="Switch theme"><svg class="i"><use href="#i-sun"/></svg></button>
+      <span class="sep"></span>
+      <button id="bell" aria-label="Runs waiting for your decision" aria-expanded="false" title="Runs waiting for your decision"><svg class="i"><use href="#i-bell"/></svg><span class="dot" id="bell-dot" hidden></span></button>
+      <div class="pop" id="bell-pop" hidden></div>
     </div>
+
+    <section id="view-dashboard">
+      <div class="hero">
+        <svg class="art" viewBox="0 0 920 212" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-line"><stop stop-color="#35e57c" stop-opacity="0"/><stop offset=".5" stop-color="#6dffa5"/><stop offset="1" stop-color="#35e57c" stop-opacity=".1"/></linearGradient>
+            <linearGradient id="g-wave" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#35e57c" stop-opacity="0"/><stop offset="1" stop-color="#1fbf62" stop-opacity=".34"/></linearGradient>
+            <linearGradient id="g-left" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9ffe6" stop-opacity=".5"/><stop offset=".5" stop-color="#1b8f4d" stop-opacity=".45"/><stop offset="1" stop-color="#8dfcb5" stop-opacity=".5"/></linearGradient>
+            <linearGradient id="g-right" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#a6ffc6" stop-opacity=".42"/><stop offset="1" stop-color="#07321b" stop-opacity=".75"/></linearGradient>
+            <radialGradient id="g-halo"><stop stop-color="#35e57c" stop-opacity=".55"/><stop offset="1" stop-color="#35e57c" stop-opacity="0"/></radialGradient>
+            <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+          </defs>
+          <ellipse cx="330" cy="150" rx="270" ry="105" fill="url(#g-halo)"/>
+          <path d="M560 212C660 190 700 70 920 60V212z" fill="url(#g-wave)"/><path d="M600 212C720 190 790 140 920 170V212z" fill="url(#g-wave)"/>
+          <g fill="none" stroke="url(#g-line)" stroke-width="1.6">
+            <path d="M560 212C660 190 700 70 920 60"/><path d="M600 212C720 190 790 140 920 170"/><path d="M0 212C90 120 170 150 250 190"/><path d="M545 118C610 70 640 20 730 0"/>
+            <ellipse cx="330" cy="132" rx="218" ry="46"/><ellipse cx="330" cy="150" rx="262" ry="58" opacity=".6"/>
+          </g>
+          <circle cx="545" cy="118" r="11" fill="#35e57c" filter="url(#blur)"/><circle cx="545" cy="118" r="4.5" fill="#e8fff0"/><circle cx="113" cy="137" r="3" fill="#8dfcb5"/>
+          <path d="M330 206 216 172v-12l114-34 114 34v12z" fill="#04100a"/><path d="M330 194 216 160l114-34 114 34z" fill="#0b2115" stroke="#2a7a4c"/>
+          <ellipse cx="330" cy="163" rx="76" ry="20" fill="#35e57c" opacity=".5" filter="url(#blur)"/>
+          <g class="cube" stroke="#c8ffdc" stroke-opacity=".75" stroke-width="1.3" stroke-linejoin="round">
+            <path d="m258 60 72 24v96l-72-26z" fill="url(#g-left)"/><path d="m402 60-72 24v96l72-26z" fill="url(#g-right)"/><path d="m330 34 72 26-72 24-72-24z" fill="#bfffd5" fill-opacity=".3"/>
+            <path d="M292 72v93M368 72v93" stroke-opacity=".25"/>
+            <path d="m302 116 22 24 40-52" fill="none" stroke="#35e57c" stroke-opacity="1" stroke-width="20" stroke-linecap="round" filter="url(#blur)"/>
+            <path d="m302 116 22 24 40-52" fill="none" stroke="#8dffb8" stroke-opacity="1" stroke-width="12" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <h1>AI-Powered Code Review<br>for <em>Reliable</em> Change</h1>
+        <p>Five stages. One trusted decision.</p>
+      </div>
+      <div class="banner" id="banner" hidden></div>
+
+      <div class="stack">
+        <section class="card runbar" aria-label="Current run">
+          <div class="runhead">
+            <span class="badge" id="r-status"></span>
+            <div class="title" id="r-title"></div>
+            <div class="stats">
+              <div class="stat">Cost<b id="r-cost">$0.0000</b></div>
+              <div class="stat">Tokens in / out<b id="r-tokens">0 / 0</b></div>
+              <div class="stat">Steps<b id="r-steps">0</b></div>
+              <div class="elapsed"><svg class="i"><use href="#i-clock"/></svg><span><span id="r-time">00:00:00</span> elapsed</span></div>
+            </div>
+          </div>
+          <ol class="stages" id="stages"></ol>
+          <div class="reason" id="r-reason"></div>
+        </section>
+
+        <section class="card" id="findings-panel" hidden>
+          <header><svg class="i"><use href="#i-info"/></svg><h2>Findings for a human</h2></header>
+          <pre class="findings" id="findings"></pre>
+        </section>
+
+        <div class="grid">
+          <section class="card wide">
+            <header><svg class="i"><use href="#i-code"/></svg><div><h2>Code Changes</h2><div class="hint" id="diff-title" style="margin:0"></div></div>
+              <div class="toggle" role="group" aria-label="Diff layout"><button data-diff="split">Split View</button><button data-diff="unified">Unified View</button></div></header>
+            <div id="diff"></div>
+          </section>
+          <section class="card">
+            <header><svg class="i"><use href="#i-chart"/></svg><h2>Run Activity</h2><span class="badge s-running" id="live" hidden>Live</span></header>
+            <ol class="timeline" id="activity"></ol>
+          </section>
+          <section class="card">
+            <header><svg class="i"><use href="#i-chart"/></svg><h2>Run Statistics</h2><button class="link" data-goto="details">View Details →</button></header>
+            <div id="stats"></div>
+          </section>
+          <section class="card">
+            <header><svg class="i"><use href="#i-term"/></svg><h2>Execution Log</h2><button class="link" data-goto="agents">View Agent Steps →</button></header>
+            <div class="log" id="log" tabindex="0" role="region" aria-label="Execution log"></div>
+          </section>
+          <section class="card">
+            <header style="margin-bottom:6px"><svg class="i solid"><use href="#i-user"/></svg><h2>Human Decision</h2></header>
+            <div id="decision-state" style="margin-bottom:10px"></div>
+            <div class="decision">
+              <textarea id="note" placeholder="Add your note (optional)…" aria-label="Note for your decision"></textarea>
+              <button class="btn primary" id="approve" disabled><svg class="i"><use href="#i-check"/></svg>Approve</button>
+              <button class="btn danger" id="reject" disabled><svg class="i"><use href="#i-x"/></svg>Reject</button>
+            </div>
+            <div id="pr" style="margin-top:12px" hidden></div>
+          </section>
+        </div>
+
+        <div class="pair" id="details">
+          <section class="card">
+            <header><svg class="i"><use href="#i-flask"/></svg><h2>Test Results</h2></header>
+            <div id="tests"></div>
+          </section>
+          <section class="card">
+            <header><svg class="i"><use href="#i-star"/></svg><h2>Reviewer Checks</h2></header>
+            <div id="checks"></div>
+          </section>
+        </div>
+        <section class="card" id="agents">
+          <header><svg class="i"><use href="#i-runs"/></svg><h2>Agent Steps</h2></header>
+          <div class="lanes" id="lanes"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-runs" hidden>
+      <div class="pagehead"><h1>Runs</h1><p class="hint">The 50 most recent runs. Pick one to open it.</p></div>
+      <div class="card">
+        <ul class="runs" id="runs"></ul>
+        <button class="btn danger" id="reset" style="margin-top:18px">Reset: delete all runs</button>
+      </div>
+    </section>
+
+    <section id="view-analytics" hidden>
+      <div class="pagehead"><h1>Analytics</h1><p class="hint" id="an-note"></p></div>
+      <div class="stack">
+        <div class="tiles" id="an-tiles"></div>
+        <section class="card"><header><svg class="i"><use href="#i-chart"/></svg><h2>Runs by outcome</h2></header><div class="bars" id="an-bars"></div></section>
+      </div>
+    </section>
+
+    <section id="view-settings" hidden>
+      <div class="pagehead"><h1>Settings</h1><p class="hint">Read from the server's environment variables. To change one, set the variable and restart the server.</p></div>
+      <div class="pair">
+        <section class="card"><header><svg class="i"><use href="#i-gear"/></svg><h2>Configuration</h2></header><dl class="kv" id="config"></dl></section>
+        <section class="card"><header><svg class="i"><use href="#i-shield"/></svg><h2>System health</h2><button class="link" id="recheck">Check again</button></header><dl class="kv" id="health"></dl></section>
+      </div>
+    </section>
+
+    <section id="view-about" hidden>
+      <div class="pagehead"><h1>About GreenLight</h1></div>
+      <div class="card prose">
+        <p>GreenLight takes a failing Python build, finds the cause, writes a fix and proves it with tests in a sandbox. A pull request is opened only after a person approves.</p>
+        <ol>
+          <li><b>Investigator</b> reads the failing tests and the code, and names the cause.</li>
+          <li><b>Fixer</b> writes the smallest patch, or escalates if the test itself looks wrong.</li>
+          <li><b>Rules</b> are plain code, not AI. They reject patches that delete tests, remove assertions, skip tests, change more than 40 lines or touch files outside the project.</li>
+          <li><b>Tester</b> applies the patch to a copy and runs the full test suite in the sandbox.</li>
+          <li><b>Reviewer</b> checks the tested patch against a fixed list before it reaches you.</li>
+        </ol>
+        <p class="hint">Limits: Python projects only, small repositories, and human approval is always required.</p>
+      </div>
+    </section>
   </main>
 </div>
 
 <script>
 const LANES = [
-  ["investigator", "Investigator"], ["fixer", "Fixer"], ["rules", "Rules"],
-  ["tester", "Tester"], ["reviewer", "Reviewer"],
+  ["investigator", "Investigator", "search", "Finds the cause"], ["fixer", "Fixer", "wrench", "Writes the fix"],
+  ["rules", "Rules", "shield", "Checks the patch"], ["tester", "Tester", "flask", "Runs the tests"],
+  ["reviewer", "Reviewer", "star", "Final review"],
 ];
 // Which lane an event's agent belongs in.
 const LANE_OF = { investigator: "investigator", fixer: "fixer", rules: "rules", tester: "tester",
@@ -165,11 +462,20 @@ const LANE_OF = { investigator: "investigator", fixer: "fixer", rules: "rules", 
 let current = null;      // id of the run shown
 let source = null;       // its EventSource
 let state = null;        // what has been seen of it so far
+let allRuns = [];        // the last loaded list of runs
+let diffLayout = matchMedia("(max-width: 720px)").matches ? "unified" : "split";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (x) => "$" + Number(x || 0).toFixed(4);
 const short = (s, n = 140) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n) + "…" : s; };
+
+const icon = (name, color) => `<svg class="i" aria-hidden="true"${color ? ` style="color:var(${color})"` : ""}><use href="#i-${name}"/></svg>`;
+const label = (s) => { s = String(s ?? "").replaceAll("_", " "); return s.charAt(0).toUpperCase() + s.slice(1); };
+const hms = (s) => [s / 3600, (s / 60) % 60, s % 60].map((x) => String(Math.floor(x)).padStart(2, "0")).join(":");
+const outcome = (r) => r.approval && r.approval !== "pending" ? r.approval : r.status;
+// Clock time of an event: the run's start plus the event's offset in seconds.
+const clock = (t) => t == null ? "" : state.start ? new Date(state.start + t * 1000).toLocaleTimeString("en-GB") : Number(t).toFixed(1) + "s";
 
 async function api(path, options = {}) {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
@@ -178,11 +484,73 @@ async function api(path, options = {}) {
   return body;
 }
 
+// -------------------------------------------------------------- pages
+
+const VIEWS = ["dashboard", "runs", "analytics", "settings", "about"];
+function showView(name) {
+  for (const v of VIEWS) $("view-" + v).hidden = v !== name;
+  for (const b of document.querySelectorAll("nav [data-view]")) b.toggleAttribute("aria-current", b.dataset.view === name);
+  history.replaceState(null, "", name !== "dashboard" ? "#" + name : current ? "#run=" + current : location.pathname);
+  if (name === "runs" || name === "analytics") loadRuns();
+  if (name === "settings") loadHealth();
+  scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll("nav [data-view]")) b.onclick = () => showView(b.dataset.view);
+for (const b of document.querySelectorAll("[data-goto]")) b.onclick = () => $(b.dataset.goto).scrollIntoView({ behavior: "smooth" });
+
+$("theme").onclick = () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem("greenlight-theme", theme); } catch {}
+};
+
+// The bell lists verified fixes that wait for a decision.
+function toggleBell(open) { $("bell-pop").hidden = !open; $("bell").setAttribute("aria-expanded", open); }
+$("bell").onclick = (e) => { e.stopPropagation(); toggleBell($("bell-pop").hidden); };
+document.addEventListener("click", (e) => { if (!$("bell-pop").contains(e.target)) toggleBell(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleBell(false); });
+function renderBell() {
+  const waiting = allRuns.filter((r) => r.approval === "pending");
+  $("bell-dot").hidden = !waiting.length;
+  $("bell-pop").innerHTML = `<h2>Waiting for your decision</h2>` + (waiting.map((r) =>
+    `<button data-id="${r.id}"><span>${esc(label(r.case_id || r.id))}</span><span class="badge s-pending">Review</span></button>`).join("") || `<div class="hint">Nothing is waiting.</div>`);
+  for (const b of $("bell-pop").querySelectorAll("button")) b.onclick = () => { toggleBell(false); showRun(b.dataset.id); };
+}
+
+const kv = (rows) => rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("");
+async function loadHealth() {
+  $("health").innerHTML = kv([["Status", "Checking…"]]);
+  try {
+    const h = await (await fetch("/health")).json();  // a 503 also carries the checks
+    $("health").innerHTML = kv([["Status", `<span class="badge ${h.status === "ok" ? "ok" : h.status === "down" ? "bad" : "s-pending"}">${esc(h.status)}</span>`],
+      ...Object.entries(h.checks).map(([k, c]) => [label(k), `<span class="badge ${c.ok ? "ok" : "bad"}">${c.ok ? "ready" : "not ready"}</span> ${esc(c.detail)}`])]);
+  } catch (e) { $("health").innerHTML = kv([["Status", `<span class="badge bad">unreachable</span> ${esc(e.message)}`]]); }
+}
+$("recheck").onclick = loadHealth;
+
+function renderAnalytics() {
+  const count = (s) => allRuns.filter((r) => r.status === s).length;
+  const times = allRuns.filter((r) => r.status === "fix_ready").map((r) => r.duration_s).sort((a, b) => a - b);
+  const mid = times.length >> 1;
+  const median = times.length ? (times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2).toFixed(1) + "s" : "–";
+  $("an-note").textContent = `Counted from the ${allRuns.length} most recent runs stored in this console (50 at most). The evaluation is separate and not included.`;
+  $("an-tiles").innerHTML = [["Runs", allRuns.length], ["Verified fixes", count("fix_ready")], ["Median time to a verified fix", median],
+    ["Model cost at list prices", money(allRuns.reduce((sum, r) => sum + (r.cost_usd || 0), 0))]]
+    .map(([k, v]) => `<div class="card"><span class="hint">${k}</span><b>${v}</b></div>`).join("");
+  const rows = [["fix_ready", "Verified fix", "check", "--green"], ["escalated", "Escalated to a human", "info", "--amber"], ["error", "Error", "fail", "--red"],
+    ["nothing_to_fix", "Nothing to fix", "info", "--muted"], ["running", "Running", "clock", "--blue"]].map((r) => [...r, count(r[0])]);
+  const max = Math.max(1, ...rows.map((r) => r[4]));
+  $("an-bars").innerHTML = rows.map(([, name, ic, color, n]) => `<span style="display:flex;gap:9px">${icon(ic, color)}${name}</span>
+    <div class="track" title="${name}: ${n} of ${allRuns.length} runs">${n ? `<div class="fill" style="width:${n / max * 100}%"></div>` : ""}</div><b>${n}</b>`).join("");
+}
+
 // ------------------------------------------------------------ sidebar
 
 async function loadConfig() {
   const c = await api("/api/config");
-  $("config").textContent = `${c.provider} · model ${c.model} · sandbox ${c.sandbox} · default cap $${c.max_cost_usd} · pull requests: ${c.pull_requests}`;
+  $("config").innerHTML = kv([["Provider", esc(c.provider)], ["Model", esc(c.model)], ["Sandbox", esc(c.sandbox)], ["Default cap per run", "$" + esc(c.max_cost_usd)],
+    ["Pull requests", esc(c.pull_requests)], ["API key", c.api_key_set ? `set (${esc(c.key_variable)})` : "not set"]]);
+  $("env-avatar").textContent = c.provider[0]; $("env-model").textContent = c.model; $("env-sandbox").textContent = `${label(c.sandbox)} sandbox`;
   $("cap").value = c.max_cost_usd;
   if (!c.api_key_set) {
     $("banner").hidden = false;
@@ -201,13 +569,16 @@ async function loadCases() {
 }
 
 async function loadRuns() {
-  const runs = await api("/api/runs");
-  $("runs").innerHTML = runs.map((r) => `
-    <li data-id="${r.id}" class="${r.id === current ? "selected" : ""}">
-      <span>${esc(r.case_id || r.id)}</span>
-      <span class="badge s-${r.approval && r.approval !== "pending" ? r.approval : r.status}">${esc(r.approval && r.approval !== "pending" ? r.approval : r.status)}</span>
-    </li>`).join("") || `<li class="empty">No runs yet.</li>`;
-  for (const li of $("runs").querySelectorAll("li[data-id]")) li.onclick = () => showRun(li.dataset.id);
+  allRuns = await api("/api/runs");
+  $("runs").innerHTML = allRuns.map((r) => `
+    <li class="${r.id === current ? "selected" : ""}"><button data-id="${r.id}">
+      <b>${esc(label(r.case_id || r.id))}</b>
+      <span><span class="badge s-${outcome(r)}">${esc(label(outcome(r)))}</span></span>
+      <span class="why" title="${esc(r.reason)}">${esc(new Date(r.created_at).toLocaleString())}${r.reason ? " · " + esc(r.reason) : ""}</span>
+      <span class="num">${Number(r.duration_s || 0).toFixed(1)}s</span><span class="num">${money(r.cost_usd)}</span>
+    </button></li>`).join("") || `<li class="empty">No runs yet.</li>`;
+  for (const b of $("runs").querySelectorAll("[data-id]")) b.onclick = () => showRun(b.dataset.id);
+  renderBell(); renderAnalytics();
 }
 
 $("start").onclick = async () => {
@@ -224,31 +595,101 @@ $("reset").onclick = async () => {
   if (!confirm("Delete every stored run?")) return;
   try { await api("/api/reset", { method: "POST" }); } catch (e) { alert(e.message); return; }
   if (source) source.close();
-  current = null; $("run").hidden = true; $("placeholder").hidden = false;
-  loadRuns();
+  current = null; clearRun(); showView("runs");
 };
 
 // ------------------------------------------------------------ one run
 
-function showRun(id) {
-  if (source) source.close();
-  current = id;
-  history.replaceState(null, "", "#run=" + id);  // a shareable link to this run
-  state = { pendingCost: {}, cost: 0, tin: 0, tout: 0, steps: 0, t: 0, lastDiff: "", lastReport: null, lastReview: null };
-  $("placeholder").hidden = true; $("run").hidden = false;
+// Empty every panel of the dashboard.
+function clearRun() {
+  state = { pendingCost: {}, cost: 0, tin: 0, tout: 0, steps: 0, t: 0, start: null, run: null, stages: {}, activity: [], log: [], diff: "", tested: false };
   $("lanes").innerHTML = LANES.map(([key, name]) =>
     `<div class="lane"><h3>${name}<small id="cost-${key}"></small></h3><ol id="lane-${key}"></ol></div>`).join("");
   for (const el of ["diff", "tests", "checks"]) { $(el).className = "empty"; }
   $("diff").textContent = "No diff yet."; $("tests").textContent = "No test run yet."; $("checks").textContent = "No review yet.";
-  $("diff-title").textContent = "Diff";
-  $("findings-panel").hidden = true; $("note").value = "";
-  $("r-reason").textContent = "";
+  $("diff-title").textContent = "";
+  $("findings-panel").hidden = true; $("note").value = ""; $("pr").hidden = true;
+  $("approve").disabled = $("reject").disabled = true;
+  $("decision-state").textContent = "You decide here once a fix is verified.";
+  $("r-status").textContent = "Ready"; $("r-status").className = "badge s-idle";
+  $("r-title").textContent = "No run selected";
+  $("r-reason").textContent = current ? "" : "Start a run, or pick one from Runs.";
+  renderStats(null); renderStages(); renderFeed(); renderTotals();
+}
+
+function showRun(id) {
+  if (source) source.close();
+  current = id;
+  clearRun();
+  showView("dashboard");  // also puts a shareable #run= link to this run in the address bar
   loadRuns();
   refreshRun();
   // The stream replays every stored event, then follows new ones until the run ends.
   source = new EventSource(`/api/runs/${id}/events`);
   source.onmessage = (m) => onEvent(JSON.parse(m.data));
-  source.addEventListener("end", () => { source.close(); refreshRun(); loadRuns(); });
+  source.addEventListener("end", () => { source.close(); $("start-msg").textContent = ""; refreshRun(); loadRuns(); });
+}
+
+// Pipeline: each stage is idle, active, done, warn or fail, with a short status text.
+function setStage(key, status, text) { state.stages[key] = { status, text }; renderStages(); renderFeed(); }
+function renderStages() {
+  $("stages").innerHTML = LANES.map(([key, name, ic, idle]) => {
+    const s = state.stages[key] || { status: "idle", text: idle };
+    return `<li class="${s.status}"${s.status === "active" ? ' aria-current="step"' : ""}><div class="node">${icon(ic)}</div><b>${name}</b><span>${esc(s.text)}</span></li>`;
+  }).join("");
+}
+// Once a run is over, no stage may look busy.
+function settleStages(status) {
+  for (const [key, s] of Object.entries(state.stages)) if (s.status === "active") {
+    if (status === "error") state.stages[key] = { status: "fail", text: "Stopped here" }; else delete state.stages[key];
+  }
+  renderStages();
+}
+
+const activity = (t, title, sub = "", cls = "") => state.activity.push({ t, title, sub, cls });
+const log = (t, text, cls = "") => state.log.push({ t, text, cls });
+
+function renderFeed() {
+  const items = [...state.activity], run = state.run;
+  const running = run && run.status === "running";
+  const busy = LANES.find(([key]) => state.stages[key]?.status === "active");
+  if (running && busy) items.push({ t: null, title: busy[1] + " is working", sub: state.stages[busy[0]].text, cls: "active" });
+  if (run?.approval === "pending") items.push({ t: null, title: "Waiting for your decision", sub: "", cls: "active" });
+  else if (run?.approval) items.push({ t: null, title: `You ${run.approval} the fix`, sub: run.approval_note, cls: run.approval === "approved" ? "" : "fail" });
+  if (run?.pr_error) items.push({ t: null, title: "Pull request failed", sub: run.pr_error, cls: "fail" });
+  else if (run?.pr_mode) items.push({ t: null, title: run.pr_mode === "mock" ? "Mock pull request written" : "Pull request opened", sub: run.pr_url, cls: "" });
+  $("activity").innerHTML = items.map((a) => `<li class="${a.cls}"><time>${clock(a.t)}</time><div>${esc(a.title)}${a.sub ? `<small>${esc(a.sub)}</small>` : ""}</div></li>`).join("")
+    || `<li class="empty" style="display:block">No activity yet.</li>`;
+  $("activity").scrollTop = $("activity").scrollHeight;
+  $("log").innerHTML = state.log.map((l) => `<div class="${l.cls}"><time>[${clock(l.t)}]</time><span>${esc(l.text)}</span></div>`).join("") || `<span class="empty">Nothing logged yet.</span>`;
+  $("log").scrollTop = $("log").scrollHeight;
+  $("live").hidden = !running;
+}
+
+function renderTime(seconds) { $("r-time").textContent = hms(seconds); $("r-time").title = Number(seconds).toFixed(1) + " seconds"; }
+// Between events the clock keeps going while the run does.
+setInterval(() => { if (state.run?.status === "running" && state.start) renderTime(Math.max(state.t, (Date.now() - state.start) / 1000)); }, 1000);
+
+function renderTotals() {
+  $("r-cost").textContent = money(state.cost);
+  $("r-tokens").textContent = `${state.tin.toLocaleString()} / ${state.tout.toLocaleString()}`;
+  $("r-steps").textContent = state.steps;
+  renderTime(state.t);
+}
+
+// Test counts of the latest test run: first the failing build, then the patched copy.
+function renderStats(res, caption) {
+  const total = res ? res.passed + res.failed + res.errors : 0;
+  const share = total ? res.passed / total : 0, ring = 2 * Math.PI * 44;
+  const arc = (from, part, color, tip) => part ? `<circle cx="50" cy="50" r="44" style="stroke:var(${color})" stroke-dasharray="${part === 1 ? ring : Math.max(part * ring - 1.5, 2)} ${ring}" stroke-dashoffset="${-from * ring}"><title>${tip}</title></circle>` : "";
+  $("stats").innerHTML = `<div class="donutrow">
+    <div class="donut"><svg viewBox="0 0 100 100" role="img" aria-label="${total ? `${res.passed} of ${total} tests passed` : "No test results yet"}">
+      <circle cx="50" cy="50" r="44" style="stroke:var(--line)"/>${total ? arc(0, share, "--green", `${res.passed} passed`) + arc(share, 1 - share, "--red", `${total - res.passed} failed or errored`) : ""}</svg>
+      <div><b>${total ? Math.floor(share * 100) + "%" : "–"}</b>Tests passed</div></div>
+    <ul class="counts">
+      <li>${icon("check", "--green")}Passed<b>${res ? res.passed : "–"}</b></li><li>${icon("fail", "--red")}Failed<b>${res ? res.failed : "–"}</b></li>
+      <li>${icon("info", "--blue")}Errors<b>${res ? res.errors : "–"}</b></li></ul></div>
+    <div class="hint" style="margin-top:12px">${caption || "Shown after the first test run."}</div>`;
 }
 
 function laneAdd(agent, html, cls = "") {
@@ -262,6 +703,10 @@ function onEvent(e) {
   const t = e.t != null ? `<span class="t">${Number(e.t).toFixed(1)}s</span>` : "";
   if (e.t != null) state.t = e.t;
   switch (e.kind) {
+    case "run_started":
+      activity(e.t, "Run started"); log(e.t, "Run started with " + e.model);
+      setStage("investigator", "active", "Running the failing tests…");
+      break;
     case "model_call": {
       state.cost += e.cost_usd || 0; state.tin += e.input_tokens || 0; state.tout += e.output_tokens || 0;
       // Model cost is shown on the agent step it produced.
@@ -270,6 +715,8 @@ function onEvent(e) {
       const laneCost = $("cost-" + lane);
       if (laneCost) laneCost.dataset.v = (Number(laneCost.dataset.v || 0) + (e.cost_usd || 0)), laneCost.textContent = money(laneCost.dataset.v);
       if (!e.ok) laneAdd(e.agent, `${t}model call failed (try ${e.attempt}): ${esc(short(e.error))}`, "fail");
+      log(e.t, e.ok ? `${label(e.agent)}: model call, ${e.input_tokens} in / ${e.output_tokens} out` : `${label(e.agent)}: model call failed (try ${e.attempt}): ${short(e.error)}`, e.ok ? "" : "fail");
+      if (!e.ok) setStage(lane, "active", `Model call failed (try ${e.attempt})`);
       break;
     }
     case "agent_output": {
@@ -278,16 +725,25 @@ function onEvent(e) {
       const c = `<span class="c">${money(cost)}</span>`;
       const o = e.output;
       if (e.agent === "investigator") {
+        if (o.action === "conclude") { setStage("investigator", "done", "Cause found"); activity(e.t, "Investigator found the cause", short(o.cause)); log(e.t, "Investigator: cause found", "good"); }
+        else setStage("investigator", "active", `${label(o.action)} ${short(o.path || o.pattern, 30)}`);
         if (o.action === "conclude") laneAdd(e.agent, `${c}${t}<b>Cause:</b> ${esc(o.cause)}<br><span class="t">files: ${esc(o.files.join(", "))}${o.test_problem ? " · a test may be wrong" : ""}</span>`, "good");
         else laneAdd(e.agent, `${c}${t}${esc(o.action)} <code>${esc(o.path || o.pattern)}</code><br><span class="t">${esc(short(o.thought))}</span>`);
       } else if (e.agent === "fixer") {
-        if (o.escalate) laneAdd(e.agent, `${c}${t}<b>Escalated:</b> ${esc(o.escalate_reason)}`, "fail");
-        else {
+        if (o.escalate) {
+          laneAdd(e.agent, `${c}${t}<b>Escalated:</b> ${esc(o.escalate_reason)}`, "fail");
+          setStage("fixer", "warn", "Escalated to you"); activity(e.t, "Fixer escalated to a human", short(o.escalate_reason), "warn"); log(e.t, "Fixer: escalated to a human");
+        } else {
+          setStage("fixer", "done", "Fix proposed"); setStage("rules", "active", "Checking the patch…");
+          activity(e.t, "Fixer proposed a change", short(o.explanation)); log(e.t, "Fixer: proposed a diff");
           laneAdd(e.agent, `${c}${t}Proposed a diff<br><span class="t">${esc(short(o.explanation, 220))}</span>`);
-          state.lastDiff = o.diff; renderDiff(o.diff, "Proposed diff");
+          renderDiff(o.diff, "Proposed diff");
         }
       } else if (e.agent === "reviewer") {
         laneAdd(e.agent, `${c}${t}<b>${esc(o.decision)}</b>: ${esc(short(o.reason, 220))}`, o.decision === "approve" ? "good" : "fail");
+        const approved = o.decision === "approve";
+        setStage("reviewer", approved ? "done" : "fail", approved ? "Approved" : "Rejected");
+        activity(e.t, `Reviewer ${approved ? "approved" : "rejected"} the fix`, short(o.reason), approved ? "" : "fail"); log(e.t, `Reviewer: ${o.decision}`, approved ? "good" : "fail");
         renderChecks(o);
       }
       break;
@@ -297,53 +753,112 @@ function onEvent(e) {
       // Show short arguments (path, pattern); a diff argument is shown in the diff panel instead.
       laneAdd(e.agent, `${t}${esc(e.tool)} ${esc(short(Object.entries(e.args || {}).filter(([k, v]) => k !== "diff" && typeof v === "string").map(([, v]) => v).join(" "), 60))}` +
         ` · ${e.ok ? Number(e.duration_s).toFixed(1) + "s" : "ERROR " + esc(short(e.error))}`, e.ok ? "sub" : "fail");
-      if (e.agent === "runner" && e.ok && e.output) laneAdd("runner", `Baseline: ${e.output.passed} passed, ${e.output.failed} failed, ${e.output.errors} errors`);
+      log(e.t, `${label(e.agent)}: ${e.tool} ${e.ok ? "ok" : "failed: " + short(e.error)}`, e.ok ? "" : "fail");
+      if (e.agent === "runner" && e.ok && e.output) {
+        const counts = `${e.output.passed} passed, ${e.output.failed} failed, ${e.output.errors} errors`;
+        laneAdd("runner", "Baseline: " + counts);
+        activity(e.t, "Failing build tested", counts); renderStats(e.output, "Before the fix");
+        setStage("investigator", "active", "Finding the cause…");
+      }
       break;
     case "attempt_started":
       for (const lane of ["fixer", "rules", "tester", "reviewer"]) $("lane-" + lane).insertAdjacentHTML("beforeend", `<li class="divider">Attempt ${e.number}</li>`);
+      for (const key of ["rules", "tester", "reviewer"]) delete state.stages[key];
+      state.tested = false; log(e.t, `Attempt ${e.number} started`);
+      setStage("fixer", "active", e.number > 1 ? `Writing a fix, attempt ${e.number}…` : "Writing a fix…");
       break;
     case "rules_check":
+      // The rules run twice: on the proposed patch, then on the applied diff after the tests.
+      if (e.ok) {
+        setStage("rules", "done", "All rules passed"); log(e.t, "Rules: all passed", "good");
+        if (state.tested) setStage("reviewer", "active", "Reviewing the fix…"); else setStage("tester", "active", "Running the tests…");
+      } else {
+        setStage("rules", "fail", "Patch rejected"); log(e.t, "Rules: rejected the patch", "fail");
+        activity(e.t, "Rules rejected the patch", e.violations.map((v) => label(v.rule)).join(", "), "fail");
+      }
       if (e.ok) laneAdd("rules", `${t}All rules passed`, "good");
       else laneAdd("rules", `${t}<b>Rejected</b><br>` + e.violations.map((v) => `${esc(v.rule)}: ${esc(short(v.detail, 120))}`).join("<br>"), "fail");
       break;
     case "test_report": {
-      const r = e.report; state.lastReport = r;
+      const r = e.report; state.tested = true;
+      const result = r.applied ? `${r.result.passed} passed, ${r.result.failed} failed, ${r.result.errors} errors` : "Patch did not apply";
+      setStage("tester", r.passed ? "done" : "fail", r.passed ? "Tests pass" : r.applied ? "Tests fail" : "Patch did not apply");
+      activity(e.t, r.passed ? "Tester: all tests pass" : "Tester: the fix did not pass", result, r.passed ? "" : "fail"); log(e.t, "Tester: " + result, r.passed ? "good" : "fail");
+      if (r.applied) renderStats(r.result, "After the fix, on a patched copy");
       if (!r.applied) laneAdd("tester", `${t}Patch did not apply: ${esc(short(r.error))}`, "fail");
       else laneAdd("tester", `${t}${r.passed ? "Tests pass" : "Tests fail"}: ${r.result.passed} passed, ${r.result.failed} failed, ${r.result.errors} errors`, r.passed ? "good" : "fail");
       renderTests(r);
       break;
     }
     case "run_finished":
-      $("r-status").textContent = e.status; $("r-status").className = "badge s-" + e.status;
+      $("r-status").textContent = label(e.status); $("r-status").className = "badge s-" + e.status;
       $("r-reason").textContent = e.reason;
+      settleStages(e.status);
+      const good = e.status === "fix_ready", bad = e.status === "error";
+      activity(e.t, good ? "Fix verified" : `Run finished: ${label(e.status).toLowerCase()}`, bad ? short(e.reason) : "", bad ? "fail" : good ? "" : "warn");
+      log(e.t, `Run finished: ${e.status}`, good ? "good" : bad ? "fail" : "");
       break;
     case "human_decision":
     case "run_crashed":
       refreshRun();
       break;
   }
-  $("r-cost").textContent = money(state.cost);
-  $("r-tokens").textContent = `${state.tin.toLocaleString()} / ${state.tout.toLocaleString()}`;
-  $("r-steps").textContent = state.steps;
-  $("r-time").textContent = Number(state.t).toFixed(1) + "s";
+  renderTotals(); renderFeed();
 }
 
 function renderDiff(diff, title) {
+  state.diff = diff;
   $("diff-title").textContent = title;
-  $("diff").className = "";
-  const lines = String(diff || "").replace(/\n$/, "").split("\n").map((l) => {
+  $("diff").className = "code";
+  $("diff").innerHTML = diffLayout === "split" ? splitDiff(diff) : unifiedDiff(diff);
+}
+
+const diffLines = (diff) => String(diff || "").replace(/\n$/, "").split("\n");
+
+function unifiedDiff(diff) {
+  const lines = diffLines(diff).map((l) => {
     const cls = l.startsWith("+++") || l.startsWith("---") ? "d-file" : l.startsWith("@@") ? "d-hunk" : l.startsWith("+") ? "d-add" : l.startsWith("-") ? "d-del" : "";
     return `<span class="${cls}">${esc(l) || " "}</span>`;
   });
-  $("diff").innerHTML = `<pre class="diff">${lines.join("")}</pre>`;
+  return `<pre class="diff">${lines.join("")}</pre>`;
 }
+
+// The same diff as two columns. Removed and added lines of one change sit side by side.
+function splitDiff(diff) {
+  const left = [], right = [], lines = diffLines(diff);
+  let a = 1, b = 1, dels = [], adds = [];
+  const row = (n, sign, text, cls) => `<div class="row ${cls}"><i>${n}</i><span>${sign}</span><span>${esc(text)}</span></div>`;
+  const flush = () => {
+    for (let i = 0; i < Math.max(dels.length, adds.length); i++) { left.push(dels[i] || row("", "", "", "d-none")); right.push(adds[i] || row("", "", "", "d-none")); }
+    dels = []; adds = [];
+  };
+  const head = (l, r, cls) => { left.push(`<div class="row ${cls}">${esc(l)}</div>`); right.push(`<div class="row ${cls}">${esc(r)}</div>`); };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i], hunk = l.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+    if (l.startsWith("--- ") && (lines[i + 1] || "").startsWith("+++ ")) { flush(); head(l.slice(4), lines[++i].slice(4), "d-file"); }
+    else if (hunk) { flush(); a = +hunk[1]; b = +hunk[2]; head(l, l, "d-hunk"); }
+    else if (l.startsWith("-")) dels.push(row(a++, "-", l.slice(1), "d-del"));
+    else if (l.startsWith("+")) adds.push(row(b++, "+", l.slice(1), "d-add"));
+    else if (l.startsWith("\\")) continue;  // "\ No newline at end of file"
+    else { flush(); left.push(row(a++, "", l.slice(1), "")); right.push(row(b++, "", l.slice(1), "")); }
+  }
+  flush();
+  return `<div class="split"><div class="pane"><h3>Original</h3><div class="rows">${left.join("")}</div></div><div class="pane"><h3>Updated</h3><div class="rows">${right.join("")}</div></div></div>`;
+}
+
+function setDiffLayout(layout) {
+  diffLayout = layout;
+  for (const b of document.querySelectorAll("[data-diff]")) b.setAttribute("aria-pressed", b.dataset.diff === layout);
+  if (state.diff) renderDiff(state.diff, $("diff-title").textContent);
+}
+for (const b of document.querySelectorAll("[data-diff]")) b.onclick = () => setDiffLayout(b.dataset.diff);
 
 function renderTests(r) {
   $("tests").className = "";
   if (!r.applied) { $("tests").innerHTML = `<div class="badge bad">patch did not apply</div><p>${esc(r.error)}</p>`; return; }
   const res = r.result;
   $("tests").innerHTML = `
-    <div class="counts">
+    <div class="facts">
       <div class="stat">Passed<b>${res.passed}</b></div><div class="stat">Failed<b>${res.failed}</b></div>
       <div class="stat">Errors<b>${res.errors}</b></div><div class="stat">Tests before → after<b>${r.tests_before} → ${r.tests_after}</b></div>
       <div class="stat">Sandbox<b>${esc(res.mode)} · ${Number(res.duration).toFixed(1)}s</b></div>
@@ -366,24 +881,27 @@ async function refreshRun() {
   const id = current;
   const run = await api(`/api/runs/${id}`);
   if (id !== current) return;
-  $("r-title").textContent = `${run.case_id || run.id} · ${run.model}`;
-  $("r-status").textContent = run.status; $("r-status").className = "badge s-" + run.status;
+  state.run = run; state.start = Date.parse(run.created_at);
+  $("r-title").textContent = `${label(run.case_id || run.id)} • ${run.model}`;
+  $("r-status").textContent = run.status === "running" ? "Running…" : label(run.status); $("r-status").className = "badge s-" + run.status;
   if (run.status !== "running") {
     $("r-reason").textContent = run.reason;
     $("r-cost").textContent = money(run.cost_usd);
     $("r-tokens").textContent = `${run.input_tokens.toLocaleString()} / ${run.output_tokens.toLocaleString()}`;
     $("r-steps").textContent = run.steps;
-    $("r-time").textContent = Number(run.duration_s).toFixed(1) + "s";
+    renderTime(run.duration_s || 0);
+    settleStages(run.status);
   }
+  renderFeed();
   const res = run.result;
-  if (res && res.diff) renderDiff(res.diff, "Verified diff (as applied and tested)");
+  if (res && res.diff) renderDiff(res.diff, "Verified diff, as applied and tested");
   if (res && res.status === "escalated" && res.findings) { $("findings-panel").hidden = false; $("findings").textContent = res.findings; }
   const waiting = run.status === "fix_ready" && run.approval === "pending";
   $("approve").disabled = $("reject").disabled = !waiting;
   $("decision-state").innerHTML =
-    run.status === "running" ? "The run is still going." :
+    run.status === "running" ? "The run is still going. You decide once a fix is verified." :
     waiting ? `<span class="badge s-pending">waiting for you</span> The fix passed the tests, the rules and the Reviewer. Nothing is merged or opened until you approve.` :
-    run.approval ? `<span class="badge s-${run.approval}">${run.approval}</span> ${esc(run.approval_note)}` :
+    run.approval ? `<span class="badge s-${run.approval}">${label(run.approval)}</span> ${esc(run.approval_note)}` :
     "There is no verified fix to approve in this run.";
   renderPR(run);
 }
@@ -394,7 +912,7 @@ function renderPR(run) {
   if (box.hidden) return;
   if (run.pr_error) {
     box.innerHTML = `<span class="badge bad">pull request failed</span> ${esc(run.pr_error)}
-      <div style="margin-top:8px"><button id="retry-pr">Retry pull request</button></div>`;
+      <div style="margin-top:8px"><button class="btn" id="retry-pr">Retry pull request</button></div>`;
     $("retry-pr").onclick = async () => {
       try { await api(`/api/runs/${current}/pr`, { method: "POST" }); } catch (e) { alert(e.message); }
       refreshRun();
@@ -419,8 +937,10 @@ async function decide(kind) {
 $("approve").onclick = () => decide("approve");
 $("reject").onclick = () => decide("reject");
 
+clearRun(); setDiffLayout(diffLayout);
 loadConfig(); loadCases(); loadRuns();
 if (location.hash.startsWith("#run=")) showRun(location.hash.slice(5));
+else showView(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "dashboard");
 </script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 the rules and the sandbox (local mode) are real."""
 
 import json
+import re
 import threading
 import time
 
@@ -86,6 +87,13 @@ def test_console_config_and_cases(make_client):
     cases = client.get("/api/cases").json()
     assert len(cases) == 16 and cases[0]["id"] == "case_01"
     assert all("expected_outcome" not in c for c in cases)
+
+
+def test_console_script_only_uses_elements_that_exist(make_client):
+    page = make_client().get("/").text
+    used = set(re.findall(r'\$\("([\w-]+)"\)', page))
+    assert used and used <= set(re.findall(r'id="([\w-]+)"', page))
+    assert not re.findall(r'(?:src|href)="https?:', page)  # self-contained: works offline
 
 
 def test_health(make_client, monkeypatch):

@@ -113,11 +113,13 @@ The provider is chosen automatically when only one provider's key is set. Keys a
 ## Using it
 
 **Console:** open http://localhost:8000 and pick a case. The console shows:
-- each agent's steps live, with the cost per step;
-- the diff;
-- the test results;
-- the Reviewer's checks;
-- Approve / Reject buttons, which only become active when a verified fix is waiting.
+- a live pipeline of the five stages, with an activity timeline and a log;
+- the diff, side by side or unified;
+- the test results and the Reviewer's checks;
+- each agent's steps, with the cost per step;
+- Approve / Reject buttons, which only become active when a verified fix is waiting. The bell lists runs that wait for a decision.
+
+Other pages: Runs (history and reset), Analytics (totals of the stored runs), Settings (read-only configuration and health) and About. The page has a dark and a light theme, works on phones, and loads nothing from the internet.
 
 Approving opens the pull request. Its description has the cause, a diff summary, the test results and the reviewer checks.
 

@@ -4,6 +4,8 @@ __pycache__/
 .pytest_cache/
 .env
 *.db
+*.db-shm
+*.db-wal
 docker/wheels/
 pull_requests/
 docker/app-wheels/*.whl
