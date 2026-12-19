@@ -193,12 +193,17 @@ def test_eval_aborts_on_the_first_auth_error(tmp_path, error):
 QUOTA = "HTTP 429: daily quota reached: requests per day limit exceeded on Free Tier"
 
 
-def test_eval_pauses_at_the_daily_limit_and_resumes(tmp_path):
+OVERLOAD = "HTTP 503: This model is currently experiencing high demand."
+
+
+@pytest.mark.parametrize("error, cause", [(QUOTA, "quota"), (OVERLOAD, "overload")])
+def test_eval_pauses_when_the_provider_cannot_serve_and_resumes(tmp_path, error, cause):
     options = dict(runs=2, only=["case_03"], sandbox_mode="local", log=lambda line: None)
     first = {("greenlight", "case_03", 1): [ModelError("HTTP 400: prompt too long")],
-             ("baseline", "case_03", 1): [ModelError(QUOTA)]}
-    with pytest.raises(evaluation.EvalPaused, match="1 of 4 runs are finished"):
+             ("baseline", "case_03", 1): [ModelError(error)]}
+    with pytest.raises(evaluation.EvalPaused, match="stopped at run 2 of 4") as info:
         run_eval(tmp_path, llm_factory=scripted(first), **options)
+    assert info.value.cause == cause
     assert (tmp_path / "PAUSED.txt").exists() and not (tmp_path / "results.json").exists()
 
     # Only the interrupted run and the ones never started are in this plan, so
@@ -212,8 +217,19 @@ def test_eval_pauses_at_the_daily_limit_and_resumes(tmp_path):
     assert [p.name for p in (tmp_path / "interrupted").iterdir()] == ["baseline_case_03_r1_1.json"]
     assert not (tmp_path / "PAUSED.txt").exists()
     md = (tmp_path / "results.md").read_text(encoding="utf-8")
-    assert "Done in 2 sessions" in md and "1 run(s) cut off by that limit" in md
+    assert "Done in 2 sessions" in md and "1 run(s) of either system ended by" in md
     assert "HTTP 400: prompt too long" in md  # a real failure is kept, not retried
+
+
+@pytest.mark.parametrize("outcome, reason, cause", [
+    ("error", "TransientModelError: " + OVERLOAD, "overload"),
+    ("error", "HTTP 504: Deadline expired", None),
+    ("error", "MalformedOutput: reply invalid after retry", None),
+    ("wrong_fix", OVERLOAD, None),
+    ("escalated", OVERLOAD, None),
+])
+def test_only_provider_errors_are_repeated(outcome, reason, cause):
+    assert evaluation._interruption({"outcome": outcome, "reason": reason}) == cause
 
 
 def test_resume_refuses_different_settings(tmp_path):

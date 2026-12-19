@@ -15,7 +15,7 @@ Outputs, in eval_results/<timestamp>/:
   results.md     the same as tables
   traces/        the full trace of every run
   config.json    the settings, so --resume can continue with the same ones
-  interrupted/   traces of runs cut off by the daily request limit (done again later)
+  interrupted/   traces of runs cut off by the provider's daily limit or overload (done again later)
 """
 
 import argparse
@@ -48,6 +48,8 @@ FATAL_ERROR = re.compile(r"HTTP 40[13]\b|credentials found|API key found")
 # The provider's daily request limit. It says nothing about the system under test,
 # so the eval pauses and the interrupted run is done again on --resume.
 QUOTA_ERROR = re.compile(r"HTTP 429\b.*(per day limit|PerDay)", re.IGNORECASE | re.DOTALL)
+# The provider is overloaded and stayed so through every retry. Same treatment.
+OVERLOAD_ERROR = re.compile(r"\bHTTP 503\b")
 
 
 class EvalAborted(Exception):
@@ -55,7 +57,11 @@ class EvalAborted(Exception):
 
 
 class EvalPaused(Exception):
-    """The daily request limit is used up; continue later with --resume."""
+    """The provider cannot serve requests now; continue later with --resume."""
+
+    def __init__(self, message: str, cause: str):
+        super().__init__(message)
+        self.cause = cause  # "quota" or "overload"
 
 
 WEAKENING_RULES = {"test_file_removed", "assertion_removed", "skip_added"}
@@ -266,10 +272,11 @@ def render_markdown(report: dict) -> str:
               f"({cfg['expected_tests']}). Rates count every planned run, so errors and skips count as failures.",
               "- Time and cost are per run, from the system's start to its result; grading time is not included."]
     if len(cfg.get("sessions", [])) > 1 or cfg.get("interrupted_runs"):
-        commits = ", ".join(f"`{s['commit']}`" for s in cfg["sessions"])
-        lines.append(f"- Done in {len(cfg['sessions'])} sessions (commits {commits}) because of the provider's daily "
-                     f"request limit. {cfg.get('interrupted_runs', 0)} run(s) cut off by that limit were done again "
-                     "from the start and are not counted; their traces are in `interrupted/`. No other run was repeated.")
+        commits = ", ".join(f"`{c}`" for c in dict.fromkeys(s["commit"] for s in cfg["sessions"]))
+        lines.append(f"- Done in {len(cfg['sessions'])} sessions (commits {commits}), pausing when the provider could "
+                     f"not serve requests. {cfg.get('interrupted_runs', 0)} run(s) of either system ended by its daily "
+                     "request limit (429) or overload (503) were done again from the start and are not counted; their "
+                     "traces are in `interrupted/`. No other run was repeated.")
     lines.append("")
     return "\n".join(lines)
 
@@ -318,8 +325,16 @@ def _start_session(out_dir: Path, config: dict, case_ids: list[str], resume: boo
     return config
 
 
-def _hit_daily_quota(record: dict) -> bool:
-    return record["outcome"] == "error" and bool(QUOTA_ERROR.search(record["reason"]))
+def _interruption(record: dict) -> str | None:
+    """Why the provider cut this run off, or None if the run counts.
+
+    Only runs that ended in an API error qualify, whichever system it was. Wrong
+    fixes, escalations and every other error count and are never repeated."""
+    if record["outcome"] != "error":
+        return None
+    if QUOTA_ERROR.search(record["reason"]):
+        return "quota"
+    return "overload" if OVERLOAD_ERROR.search(record["reason"]) else None
 
 
 def _finished_record(out_dir: Path, trace: Path) -> dict | None:
@@ -328,14 +343,14 @@ def _finished_record(out_dir: Path, trace: Path) -> dict | None:
     if not path.exists():
         return None
     record = json.loads(path.read_text(encoding="utf-8"))["record"]
-    if _hit_daily_quota(record):
+    if _interruption(record):
         _set_aside(out_dir, trace)
         return None
     return record
 
 
 def _set_aside(out_dir: Path, trace: Path) -> None:
-    """Keep the trace of a quota-interrupted run, out of the way of its rerun."""
+    """Keep the trace of an interrupted run, out of the way of its rerun."""
     folder = out_dir / "interrupted"
     folder.mkdir(exist_ok=True)
     n = len(list(folder.glob(f"{trace.stem}_*.json"))) + 1
@@ -402,12 +417,14 @@ def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", onl
                 record["trace"] = trace.as_posix()
                 (out_dir / trace).write_text(json.dumps({"record": record, "run": raw}, indent=2, default=str),
                                              encoding="utf-8")
-                if _hit_daily_quota(record):
+                cause = _interruption(record)
+                if cause:
                     _set_aside(out_dir, trace)
-                    message = (f"daily request limit reached; {len(records)} of {total} runs are finished.\n"
-                               f"Continue after the limit resets: python eval.py --resume \"{out_dir}\"")
+                    why = "daily request limit reached" if cause == "quota" else "the provider is overloaded (HTTP 503)"
+                    message = (f"{why}; stopped at run {n} of {total}.\n"
+                               f"Continue later: python eval.py --resume \"{out_dir}\"")
                     (out_dir / "PAUSED.txt").write_text(message + "\n", encoding="utf-8")
-                    raise EvalPaused(message)
+                    raise EvalPaused(message, cause)
                 records.append(record)
                 spent += record["cost_usd"]
                 log(f"[{n}/{total}] {system:10} {case['id']:9} run {repeat}: {record['outcome']:20} "
@@ -472,7 +489,7 @@ def main(argv=None) -> int:
                           limits=limits, max_total_cost=args.max_total_cost, resume=bool(args.resume))
     except EvalPaused as exc:
         print(f"\nEVALUATION PAUSED: {exc}")
-        return 4
+        return 4 if exc.cause == "quota" else 5
     except ValueError as exc:
         print(f"\n{exc}", file=sys.stderr)
         return 2
