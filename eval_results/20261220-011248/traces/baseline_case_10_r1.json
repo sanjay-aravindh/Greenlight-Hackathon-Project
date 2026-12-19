@@ -1,0 +1,87 @@
+{
+  "record": {
+    "system": "baseline",
+    "case": "case_10",
+    "bug_type": "missing_requirement",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.653,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 18.633,
+    "cost_usd": 0.014252,
+    "input_tokens": 7754,
+    "output_tokens": 805,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_case_10_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "diff --git a/requirements.txt b/requirements.txt\n--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil\n",
+    "explanation": "The test `test_every_third_party_import_is_declared` scans `shop/` for third-party imports and requires them to be listed in `requirements.txt`. `shop/dates.py` imports `dateutil.relativedelta`, which maps to the PyPI distribution `python-dateutil` (per `DISTRIBUTION_NAMES` in the test). The current `requirements.txt` only lists `pytest`, so `python-dateutil` is reported as missing. Adding it to `requirements.txt` resolves the failure.",
+    "model": "glm-5.2",
+    "cost_usd": 0.014252,
+    "input_tokens": 7754,
+    "output_tokens": 805,
+    "duration_s": 18.633,
+    "calls": [
+      {
+        "agent": "baseline",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 17.112,
+        "input_tokens": 7626,
+        "output_tokens": 805,
+        "cache_read_tokens": 128,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.014251680000000001,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.482,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_dependencies.py::test_every_third_party_import_is_declared"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________ test_every_third_party_import_is_declared ___________________\ntests/test_dependencies.py:50: in test_every_third_party_import_is_declared\n    assert not missing, f\"missing from requirements.txt: {missing}\"\nE   AssertionError: missing from requirements.txt: ['python-dateutil']\nE   assert not ['python-dateutil']\n=========================== short test summary info ============================\nFAILED tests/test_dependencies.py::test_every_third_party_import_is_declared\n1 failed, 61 passed in 0.13s\n",
+      "ok": false
+    }
+  }
+}

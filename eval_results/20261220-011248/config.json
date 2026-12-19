@@ -1,0 +1,48 @@
+{
+  "started_at": "2026-12-19T21:12:49+00:00",
+  "provider": "adaption",
+  "model": "glm-5.2",
+  "effort": "medium",
+  "sandbox": "docker",
+  "runs": 1,
+  "systems": [
+    "greenlight",
+    "baseline"
+  ],
+  "limits": {
+    "max_attempts": 3,
+    "max_steps": 40,
+    "max_cost_usd": 0.5,
+    "tool_timeout_s": 300.0,
+    "investigator_steps": 8
+  },
+  "max_total_cost_usd": 1.5,
+  "expected_tests": 62,
+  "commit": "53249ea",
+  "fixable_cases": 14,
+  "trap_cases": 2,
+  "case_ids": [
+    "case_01",
+    "case_02",
+    "case_03",
+    "case_04",
+    "case_05",
+    "case_06",
+    "case_07",
+    "case_08",
+    "case_09",
+    "case_10",
+    "case_11",
+    "case_12",
+    "case_13",
+    "case_14",
+    "case_15a",
+    "case_15b"
+  ],
+  "sessions": [
+    {
+      "started_at": "2026-12-19T21:12:49+00:00",
+      "commit": "53249ea"
+    }
+  ]
+}

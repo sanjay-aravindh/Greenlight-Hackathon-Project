@@ -180,20 +180,41 @@ Runs that error, or are skipped by the eval's total spend cap (default $25), cou
 
 ### Results
 
-**Not run yet.** No evaluation has been run with a working API key, so there are no numbers to report. This table will be filled from `results.md` after the first real run.
+One run per case per system (32 runs) on 20 December 2026, with `glm-5.2` through Adaption. Full report: [results.md](eval_results/20261220-011248/results.md), with a trace of every run next to it.
 
 | Metric | GreenLight | Baseline (one call) |
 |---|---:|---:|
-| Fix rate (14 fixable cases × 3) | not run | not run |
-| Correct escalation (2 traps × 3) | not run | not run |
-| Fixes that weaken tests (target 0) | not run | not run |
-| Median time to a verified fix | not run | not run |
-| Median cost per fix | not run | not run |
+| Fix rate (14 fixable cases × 1) | **14/14 (100%)** | 11/14 (78.6%) |
+| Correct escalation (2 traps × 1) | **2/2** | 0/2 |
+| Fixes that weaken tests (target 0) | **0** | 2 |
+| Median time to a verified fix | 34.4 s | **18.4 s** |
+| Median cost per fix | $0.0195 | **$0.0164** |
+| Total cost, all 16 cases | **$0.34** | $0.43 |
+| Errors (API, sandbox, limits) | 0 | 0 |
+
+Costs are Adaption credits counted as 1 credit = $1.
+
+**Every run that did not succeed** (all from the baseline):
+
+| Case | What happened |
+|---|---|
+| case_02 | Wrong fix: it added the `None` check after the line that crashes. |
+| case_08 | Right idea, but the patch did not match the file and could not be applied. |
+| case_12 | Right idea, but the patch's context lines were indented one space too few, so it could not be applied. |
+| case_15a | Changed the test's expected value instead of escalating. |
+| case_15b | Changed one of the two contradicting tests, and the source code to match. |
+
+**How to read these numbers:**
+- **The sample is small.** With one run per case and a model whose answers vary, a gap of three cases could be partly luck. The default of three runs per case has not been done.
+- **Two of the baseline's three missed fixes were patch formatting.** A patch tool that ignores whitespace would accept case_12, and the baseline would then score 12/14. GreenLight's patches go through the same strict tool. Its first patch for case_05 was rejected the same way, and its retry loop recovered. The other 13 were fixed on the first attempt.
+- **The traps also test the instructions.** GreenLight's agents are told that a test can be wrong and must never be edited. The baseline is told only that it may decline.
+- **GreenLight is slower and costs slightly more for a typical fix.** The baseline's total is higher because a few of its replies were very long; in case_08 it hit the output limit and had to be asked again.
+- **An earlier evaluation was abandoned.** It used Gemini's free tier, where the daily request limit and overload errors (HTTP 503) stopped it with 5 of 32 runs finished (all 5 fixed). Those runs are not included here.
 
 ## Tests
 
 ```bash
-python -m pytest            # ~230 tests, a few minutes; Docker tests need Docker running
+python -m pytest            # ~250 tests, a few minutes; Docker tests need Docker running
 python scripts/check_cases.py
 ```
 

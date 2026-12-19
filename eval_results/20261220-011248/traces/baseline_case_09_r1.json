@@ -1,0 +1,88 @@
+{
+  "record": {
+    "system": "baseline",
+    "case": "case_09",
+    "bug_type": "import_broken_by_rename",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.55,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 45.297,
+    "cost_usd": 0.020592,
+    "input_tokens": 7999,
+    "output_tokens": 2168,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_case_09_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -29,7 +29,7 @@ def percent_of(amount, percent) -> Decimal:\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n",
+    "explanation": "The failing tests import `format_money` from `shop.money`, but that module defines the function as `format_amount` instead. The logic of `format_amount` matches exactly what the tests expect from `format_money`, so the fix is to rename the function.",
+    "model": "glm-5.2",
+    "cost_usd": 0.020592,
+    "input_tokens": 7999,
+    "output_tokens": 2168,
+    "duration_s": 45.297,
+    "calls": [
+      {
+        "agent": "baseline",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 42.516,
+        "input_tokens": 7871,
+        "output_tokens": 2168,
+        "cache_read_tokens": 128,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.020591879999999996,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 2,
+      "passed": 0,
+      "failed": 0,
+      "errors": 2,
+      "skipped": 0,
+      "duration": 2.756,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "ERROR tests/test_checkout.py",
+        "ERROR tests/test_money.py"
+      ],
+      "error_output": "==================================== ERRORS ====================================\n___________________ ERROR collecting tests/test_checkout.py ____________________\nImportError while importing test module '/work/tests/test_checkout.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_checkout.py:5: in <module>\n    from shop.checkout import checkout\nshop/checkout.py:10: in <module>\n    from shop.money import format_money, sum_money\nE   ImportError: cannot import name 'format_money' from 'shop.money' (/work/shop/money.py)\n_____________________ ERROR collecting tests/test_money.py _____________________\nImportError while importing test module '/work/tests/test_money.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_money.py:5: in <module>\n    from shop.money import format_money, percent_of, sum_money, to_money\nE   ImportError: cannot import name 'format_money' from 'shop.money' (/work/shop/money.py)\n=========================== short test summary info ============================\nERROR tests/test_checkout.py\nERROR tests/test_money.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!!!\n2 errors in 0.14s\n",
+      "ok": false
+    }
+  }
+}
