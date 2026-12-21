@@ -112,6 +112,7 @@ The provider is chosen automatically when only one provider's key is set. Keys a
 | `GREENLIGHT_DB` | `./greenlight.db` | SQLite file |
 | `GITHUB_TOKEN`, `GREENLIGHT_GITHUB_REPO` | unset | both set: real PRs on `owner/name`; otherwise mock PRs |
 | `GREENLIGHT_GITHUB_BASE` / `_PATH` | `main` / root | target branch / project folder inside the repo |
+| `GREENLIGHT_EXTRA_CA_CERTS` | unset | PEM file to trust as well, for Adaption and GitHub calls. Needed when antivirus or a proxy scans HTTPS and calls fail with `CERTIFICATE_VERIFY_FAILED` |
 | `GREENLIGHT_PR_DIR` | `./pull_requests` | where mock PRs are written |
 
 ## Using it

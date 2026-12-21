@@ -21,6 +21,7 @@ Configuration comes from environment variables, never from code:
   ANTHROPIC_API_KEY        Anthropic key (an `ant auth login` profile also works)
   GEMINI_API_KEY           Gemini key (GOOGLE_API_KEY also works)
   ADAPTION_API_KEY         Adaption key
+  GREENLIGHT_EXTRA_CA_CERTS  Adaption only: an extra certificate file to trust, see tls.py
   GREENLIGHT_FALLBACKS     Anthropic only: 1 (default) lets the API re-run a refused
                            request on a fallback model, 0 turns that off
 
@@ -39,6 +40,8 @@ from typing import Callable, TypeVar
 
 import httpx
 from pydantic import BaseModel, ValidationError
+
+from greenlight.tls import HINT, is_untrusted, tls_context
 
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
@@ -378,7 +381,7 @@ class AdaptionTransport:
         self.model = model
         self.effort = effort
         self.max_tokens = max_tokens
-        self.client = client or httpx.Client(timeout=timeout)
+        self.client = client or httpx.Client(timeout=timeout, verify=tls_context())
 
     def __call__(self, system: str, messages: list[dict], schema: dict) -> ModelResponse:
         key = os.environ.get("ADAPTION_API_KEY")
@@ -396,6 +399,8 @@ class AdaptionTransport:
         try:
             response = self.client.post(self.URL, json=body, headers={"Authorization": f"Bearer {key}"})
         except httpx.TransportError as exc:  # network trouble
+            if is_untrusted(exc):
+                raise ModelError(f"{HINT} ({exc})") from exc  # trying again cannot help
             raise TransientModelError(f"{type(exc).__name__}: {exc}") from exc
         if response.status_code != 200:
             message = f"HTTP {response.status_code}: {response.text[:500]}"

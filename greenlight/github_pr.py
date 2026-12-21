@@ -21,6 +21,8 @@ from pathlib import Path
 
 import httpx
 
+from greenlight.tls import tls_context
+
 from greenlight.patch import PatchError, apply_to_text, parse_diff
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -145,7 +147,7 @@ def open_pull_request(run: dict, config: GitHubConfig | None = None,
     if config.mock:
         return _write_mock(run, config, title, body, branch)
     own_client = client is None
-    client = client or httpx.Client(timeout=30)
+    client = client or httpx.Client(timeout=30, verify=tls_context())
     try:
         return _open_on_github(run, config, client, title, body, branch)
     finally:
