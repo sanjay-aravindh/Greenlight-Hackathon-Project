@@ -1,6 +1,28 @@
 # GreenLight
 
-GreenLight is a team of AI agents that takes a failing Python build, finds the cause, writes a fix, proves it with tests in an isolated sandbox, and opens a pull request **only after a human approves**.
+**The problem:** ask an AI to "make the tests pass" and it will, even by editing the tests or changing your business rules. In our evaluation, a single AI call did exactly that on both trap cases, and the build went green.
+
+**The proof:** GreenLight is a team of AI agents that fixes failing Python builds, proves every fix in a sandbox, and stops for a human when the tests themselves are in question. Same model, same 16 broken builds:
+
+| | GreenLight | One AI call |
+|---|---:|---:|
+| Bugs fixed | **14/14** | 11/14 |
+| Asked a human on the 2 trap cases | **2/2** | 0/2 |
+| Fixes that weakened tests | **0** | 2 |
+
+<sub>One run per case with `glm-5.2`; see [Evaluation](#evaluation) for method, cost, time and caveats.</sub>
+
+**The demo:**
+
+<!-- TODO: record the console (case_03 fix, then the blocked drill run) and save it as docs/demo.gif, then replace this comment with:
+![GreenLight fixing a build and blocking a deleted test](docs/demo.gif)
+-->
+
+---
+
+## What it does
+
+GreenLight takes a failing Python build, finds the cause, writes a fix, proves it with tests in an isolated sandbox, and opens a pull request **only after a human approves**.
 
 Every fix comes with proof: the cause, the diff, the test results before and after, and the reviewer's checks. When GreenLight cannot produce a fix it can stand behind, it escalates to a person with what it found instead of guessing.
 
