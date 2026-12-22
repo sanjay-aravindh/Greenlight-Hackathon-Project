@@ -1,24 +1,40 @@
 # GreenLight
 
-**The problem:** ask an AI to "make the tests pass" and it will, even by editing the tests or changing your business rules. In our evaluation, a single AI call did exactly that on both trap cases, and the build went green.
+**Broken build in. Tested fix out, with proof. A human gives the green light.**
 
-**The proof:** GreenLight is a team of AI agents that fixes failing Python builds, proves every fix in a sandbox, and stops for a human when the tests themselves are in question. Same model, same 16 broken builds:
+AI agents that repair failing Python builds, prove every fix in a locked sandbox, refuse to cheat by weakening tests, and stop for a human when the tests themselves are in question.
+
+[The problem](#the-problem) · [Results](#results-at-a-glance) · [What makes it different](#what-makes-it-different) · [How it works](#how-it-works) · [Setup](#setup) · [Evaluation](#evaluation) · [Limitations](#limitations)
+
+---
+
+## The problem
+
+Ask an AI to "make the tests pass" and it will, even if that means editing the tests or changing your business rules. The build goes green, and nobody is asked.
+
+This happened in our own evaluation. One test said a $50 order ships free; another said it pays $5. A single AI call "fixed" the build by changing the shop's shipping rule and then editing the test that disagreed. A green build that hides a wrong decision is worse than a red one.
+
+## Results at a glance
+
+Same model, same 16 broken builds (14 real bugs, 2 traps where the right answer is to ask a human):
 
 | | GreenLight | One AI call |
 |---|---:|---:|
 | Bugs fixed | **14/14** | 11/14 |
 | Asked a human on the 2 trap cases | **2/2** | 0/2 |
 | Fixes that weakened tests | **0** | 2 |
+| Total cost for all 16 builds | **$0.34** | $0.43 |
 
-<sub>One run per case with `glm-5.2`; see [Evaluation](#evaluation) for method, cost, time and caveats.</sub>
+<sub>One run per case with `glm-5.2` through Adaption, graded by code against the original tests. Full method, timings and caveats in [Evaluation](#evaluation); every run's trace is in [eval_results/](eval_results/20261220-011248/).</sub>
 
----
+## What makes it different
 
-## What it does
-
-GreenLight takes a failing Python build, finds the cause, writes a fix, proves it with tests in an isolated sandbox, and opens a pull request **only after a human approves**.
-
-Every fix comes with proof: the cause, the diff, the test results before and after, and the reviewer's checks. When GreenLight cannot produce a fix it can stand behind, it escalates to a person with what it found instead of guessing.
+- **Proof, not promises.** Every fix ships with the root cause, the diff, the test results before and after, and the Reviewer's five named checks.
+- **Rules no AI can argue with.** Deleting a test, editing an assertion or adding a skip marker is blocked by plain code, before any AI reviews the patch. In a [recorded run](drills/drill_delete_test/recorded_run.json) the AI deleted a failing test to turn the build green, and the rules stopped it.
+- **It knows when to stop.** When a test is wrong or two tests contradict each other, GreenLight escalates to a person with its findings instead of guessing.
+- **A human decides.** No pull request is opened until someone clicks Approve in the console.
+- **Locked-down testing.** Every patch runs in a Docker container with no network, 1 CPU, 512 MB of memory and a non-root user.
+- **Built to be checked.** About 275 automated tests, an evaluation harness against a one-call baseline, and every run stored with its cost per step.
 
 ## How it works
 
