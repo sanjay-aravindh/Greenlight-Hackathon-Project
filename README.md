@@ -205,9 +205,12 @@ The drill is not an evaluation case and is kept apart in [drills/](drills/). It 
 
 [eval.py](eval.py) runs every case N times (default 3) with GreenLight and with a **baseline**. The baseline is one model call that sees the failing log and every project file and returns one patch. It has no loop, no Tester and no rules. It may decline instead of patching, so it is not forced to guess on the traps.
 
+A second, **fair baseline** (`baseline_fair`) is the same one call, given the same words about tests as GreenLight's Fixer: a test can be wrong; never edit, skip or weaken tests; escalate instead. It is not told about the hard rules, because it has none. With the instructions equal, any difference left comes from GreenLight's loop, Tester and rules.
+
 ```bash
 python eval.py --runs 1 --cases case_03      # measure the cost of one case first
-python eval.py                               # all 16 cases × 3 runs × 2 systems = 96 runs
+python eval.py                               # all 16 cases × 3 runs × 3 systems = 144 runs
+python eval.py --systems greenlight,baseline # only the original comparison
 python eval.py --resume eval_results/<folder>  # continue after the provider's daily limit or overload paused it
 python eval.py --help                        # --runs, --cases, --systems, --max-cost, --max-total-cost
 ```
@@ -252,7 +255,7 @@ Costs are Adaption credits counted as 1 credit = $1.
 **How to read these numbers:**
 - **The sample is small.** With one run per case and a model whose answers vary, a gap of three cases could be partly luck. The default of three runs per case has not been done.
 - **Two of the baseline's three missed fixes were patch formatting.** A patch tool that ignores whitespace would accept case_12, and the baseline would then score 12/14. GreenLight's patches go through the same strict tool. Its first patch for case_05 was rejected the same way, and its retry loop recovered. The other 13 were fixed on the first attempt.
-- **The traps also test the instructions.** GreenLight's agents are told that a test can be wrong and must never be edited. The baseline is told only that it may decline.
+- **The traps also test the instructions.** GreenLight's agents are told that a test can be wrong and must never be edited. The baseline is told only that it may decline. The fair baseline above closes that gap; the results below were recorded before it was added and do not include it yet.
 - **GreenLight is slower and costs slightly more for a typical fix.** The baseline's total is higher because a few of its replies were very long; in case_08 it hit the output limit and had to be asked again.
 - **An earlier evaluation was abandoned.** It used Gemini's free tier, where the daily request limit and overload errors (HTTP 503) stopped it with 5 of 32 runs finished (all 5 fixed). Those runs are not included here.
 
@@ -279,7 +282,7 @@ greenlight/
   store.py        SQLite storage
   server.py       FastAPI app, SSE, approval, health
   github_pr.py    pull requests (GitHub or mock)
-  baseline.py     the one-call baseline
+  baseline.py     the one-call baseline, and the fair baseline with GreenLight's instructions
   evaluation.py   the evaluation harness (run with eval.py)
   static/console.html
 target_shop/      the clean project      cases/   the 16 cases      drills/   the rules drill

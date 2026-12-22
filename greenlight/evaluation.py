@@ -40,7 +40,10 @@ from greenlight.sandbox import COPY_IGNORE, SandboxError, run_tests
 from greenlight.tools import ToolError, Workspace
 
 ROOT = Path(__file__).resolve().parent.parent
-SYSTEMS = ("greenlight", "baseline")
+# Every system the eval knows, in table order. baseline_fair is the one call given
+# GreenLight's instructions about tests (see greenlight/baseline.py).
+SYSTEMS = ("greenlight", "baseline", "baseline_fair")
+CORE_SYSTEMS = ("greenlight", "baseline")
 # Errors that will repeat on every run: a bad or missing key, no access to the model.
 FATAL_ERROR = re.compile(r"HTTP 40[13]\b|credentials found|API key found")
 
@@ -162,7 +165,7 @@ def _median(values: list[float]) -> float | None:
     return round(statistics.median(values), 4) if values else None
 
 
-def summarize(records: list[dict], cases: list[dict], runs: int, systems=SYSTEMS) -> dict:
+def summarize(records: list[dict], cases: list[dict], runs: int, systems=CORE_SYSTEMS) -> dict:
     fixable = [c["id"] for c in cases if c["expected_outcome"] == "fix"]
     traps = [c["id"] for c in cases if c["expected_outcome"] == "escalate"]
     summary = {}
@@ -206,7 +209,8 @@ def _secs(x) -> str:
 def render_markdown(report: dict) -> str:
     s, cfg = report["summary"], report["config"]
     systems = [x for x in SYSTEMS if x in s]
-    names = {"greenlight": "GreenLight", "baseline": "Baseline (one call)"}
+    names = {"greenlight": "GreenLight", "baseline": "Baseline (one call)",
+             "baseline_fair": "Baseline, same instructions"}
     head = "| Metric | " + " | ".join(names[x] for x in systems) + " |\n|---|" + "---:|" * len(systems)
 
     def row(label, fn):
@@ -267,6 +271,9 @@ def render_markdown(report: dict) -> str:
               "- Baseline: one model call that sees the failing log and every project file and returns one patch "
               "(or declines). No loop, no Tester, no rules. The model wrapper may retry once if the reply is not "
               "valid JSON, and retries transient API errors, the same as for GreenLight.",
+              *(["- Baseline, same instructions: the same one call, also told GreenLight's Fixer instructions about "
+                 "tests (a test can be wrong; never edit, skip or weaken tests; escalate instead). It is not told "
+                 "about the hard rules, because it has none."] if "baseline_fair" in systems else []),
               "- Grading: the delivered patch is applied to a fresh copy of the case, the case's original test "
               "files are restored, and the full suite must pass with the clean project's test count "
               f"({cfg['expected_tests']}). Rates count every planned run, so errors and skips count as failures.",
@@ -358,7 +365,7 @@ def _set_aside(out_dir: Path, trace: Path) -> None:
 
 
 def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", only: list[str] | None = None,
-             systems=SYSTEMS, sandbox_mode: str | None = None, limits: Limits | None = None,
+             systems=CORE_SYSTEMS, sandbox_mode: str | None = None, limits: Limits | None = None,
              max_total_cost: float = 25.0, llm_factory=None, log=print, resume: bool = False) -> dict:
     """llm_factory(system, case_id, repeat, limits) -> LLM lets tests script the model.
 
@@ -411,7 +418,8 @@ def run_eval(out_dir: Path, runs: int = 3, cases_dir: Path = ROOT / "cases", onl
                 if system == "greenlight":
                     raw = loop.run(case["project"], llm=llm, limits=limits, sandbox_mode=sandbox_mode).to_dict()
                 else:
-                    raw = baseline.run(case["project"], llm=llm, sandbox_mode=sandbox_mode).to_dict()
+                    raw = baseline.run(case["project"], llm=llm, sandbox_mode=sandbox_mode,
+                                       fair=system == "baseline_fair").to_dict()
                 record = evaluate_run(system, case, raw, expected_tests, sandbox_mode)
                 record["repeat"] = repeat
                 record["trace"] = trace.as_posix()
@@ -450,7 +458,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate GreenLight against a one-call baseline.")
     parser.add_argument("--runs", type=int, default=3, help="runs per case per system (default 3)")
     parser.add_argument("--cases", help="comma-separated case ids (default: all)")
-    parser.add_argument("--systems", default=",".join(SYSTEMS), help="greenlight,baseline")
+    parser.add_argument("--systems", default=",".join(SYSTEMS),
+                        help="any of greenlight,baseline,baseline_fair (default: all three)")
     parser.add_argument("--sandbox", choices=["docker", "local"], help="overrides GREENLIGHT_SANDBOX")
     parser.add_argument("--max-cost", type=float, help="spend cap per run in USD")
     parser.add_argument("--max-total-cost", type=float, default=25.0,

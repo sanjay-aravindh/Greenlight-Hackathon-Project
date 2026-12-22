@@ -258,3 +258,45 @@ def test_main_refuses_to_run_without_a_key(monkeypatch, tmp_path, capsys):
     assert evaluation.main(["--out", str(tmp_path)]) == 2
     assert "No API key" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []  # no results written
+
+
+# ------------------------------------------------------------ fair baseline
+
+def test_fair_baseline_gets_the_fixers_words_about_tests_and_nothing_about_rules():
+    from greenlight.agents import FIXER_SYSTEM
+    from greenlight.baseline import BASELINE_FAIR_SYSTEM, BASELINE_SYSTEM, TESTS_INSTRUCTION
+
+    assert TESTS_INSTRUCTION in FIXER_SYSTEM and TESTS_INSTRUCTION in BASELINE_FAIR_SYSTEM
+    assert "Never make tests pass by editing" in BASELINE_FAIR_SYSTEM
+    assert "Never make tests pass" not in BASELINE_SYSTEM
+    # It has no hard rules, so it is not told it has.
+    assert "rejected automatically" not in BASELINE_FAIR_SYSTEM
+
+
+def test_fair_baseline_runs_as_a_third_system_with_its_own_prompt(tmp_path):
+    from greenlight.baseline import BASELINE_FAIR_SYSTEM, BASELINE_SYSTEM
+
+    transports = {}
+
+    def factory(system, case, repeat, limits):
+        replies = {"greenlight": HAPPY, "baseline": [fix(GOOD_DIFF)],
+                   "baseline_fair": [fixer_escalates("the test looks wrong")]}[system]
+        transports[system] = ScriptedTransport(replies)
+        return LLM(transport=transports[system], budget=Budget(cap_usd=limits.max_cost_usd), sleep=lambda s: None)
+
+    report = run_eval(tmp_path, runs=1, only=["case_03"], sandbox_mode="local",
+                      systems=evaluation.SYSTEMS, llm_factory=factory, log=lambda line: None)
+
+    assert [r["system"] for r in report["records"]] == ["greenlight", "baseline", "baseline_fair"]
+    assert transports["baseline"].requests[0]["system"] == BASELINE_SYSTEM
+    assert transports["baseline_fair"].requests[0]["system"] == BASELINE_FAIR_SYSTEM
+    fair = report["summary"]["baseline_fair"]
+    assert fair["fix_rate"]["hits"] == 0 and fair["escalated_on_fixable"] == 1
+
+    md = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "| Metric | GreenLight | Baseline (one call) | Baseline, same instructions |" in md
+    assert "- Baseline, same instructions:" in md
+
+
+def test_cli_default_runs_all_three_systems():
+    assert evaluation.SYSTEMS == ("greenlight", "baseline", "baseline_fair")
