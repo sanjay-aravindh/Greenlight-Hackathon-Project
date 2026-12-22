@@ -1,0 +1,89 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_08",
+    "bug_type": "float_rounding_money",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 2.039,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 104.93,
+    "cost_usd": 0.03487,
+    "input_tokens": 8291,
+    "output_tokens": 5287,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_fair_case_08_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -9,5 +9,9 @@ CURRENCY_SYMBOLS = {\"USD\": \"$\", \"EUR\": \"\u20ac\", \"GBP\": \"\u00a3\"}\n \n def to_money(value) -> Decimal:\n     \"\"\"Convert an int, str, float or Decimal to a Decimal rounded to cents, half up.\"\"\"\n-    # Going through str() avoids binary float artefacts such as 2.675 -> 2.67499...\n-    return Decimal(str(round(float(value), 2))).quantize(CENT, rounding=ROUND_HALF_UP)\n+    if isinstance(value, float):\n+        # Avoid binary float artefacts such as 2.675 -> 2.67499... by going through str().\n+        value = Decimal(str(value))\n+    else:\n+        value = Decimal(value)\n+    return value.quantize(CENT, rounding=ROUND_HALF_UP)\n",
+    "explanation": "The root cause is in shop/money.py's to_money(). It converts every value to a float and calls round(..., 2) before turning it into a Decimal. For \"2.675\" this produces float 2.6749999... which round() then truncates to 2.67, defeating the very float-artefact avoidance the comment claims. The fix is to skip the float conversion entirely: build the Decimal directly from the input (str, int, Decimal), and only go through str() for actual floats so binary artefacts like 0.1+0.2 are cleaned up. With ROUND_HALF_UP applied at quantize time, 2.675 then correctly becomes 2.68, which fixes the tax computations in tax_for and checkout too. No tests are changed.",
+    "model": "glm-5.2",
+    "cost_usd": 0.03487,
+    "input_tokens": 8291,
+    "output_tokens": 5287,
+    "duration_s": 104.93,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 101.791,
+        "input_tokens": 8291,
+        "output_tokens": 5287,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.034870200000000004,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 59,
+      "failed": 3,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 3.072,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up",
+        "FAILED tests/test_money.py::test_to_money_rounds_half_up",
+        "FAILED tests/test_orders.py::test_tax_rounds_half_cents_up"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_______________________ test_checkout_rounds_tax_half_up _______________________\ntests/test_checkout.py:37: in test_checkout_rounds_tax_half_up\n    assert receipt.totals.tax == Decimal(\"2.68\")\nE   AssertionError: assert Decimal('2.67') == Decimal('2.68')\nE    +  where Decimal('2.67') = OrderTotals(subtotal=Decimal('26.75'), discount=Decimal('0.00'), shipping=Decimal('5.00'), tax=Decimal('2.67')).tax\nE    +    where OrderTotals(subtotal=Decimal('26.75'), discount=Decimal('0.00'), shipping=Decimal('5.00'), tax=Decimal('2.67')) = Receipt(customer='ana', lines=[OrderLine(sku='BAG-01', unit_price=Decimal('26.75'), quantity=1)], totals=OrderTotals(subtotal=Decimal('26.75'), discount=Decimal('0.00'), shipping=Decimal('5.00'), tax=Decimal('2.67')), notes=[]).totals\nE    +  and   Decimal('2.68') = Decimal('2.68')\n_________________________ test_to_money_rounds_half_up _________________________\ntests/test_money.py:9: in test_to_money_rounds_half_up\n    assert to_money(\"2.675\") == Decimal(\"2.68\")\nE   AssertionError: assert Decimal('2.67') == Decimal('2.68')\nE    +  where Decimal('2.67') = to_money('2.675')\nE    +  and   Decimal('2.68') = Decimal('2.68')\n________________________ test_tax_rounds_half_cents_up _________________________\ntests/test_orders.py:71: in test_tax_rounds_half_cents_up\n    assert tax_for(Decimal(\"26.75\"), \"domestic\") == Decimal(\"2.68\")\nE   AssertionError: assert Decimal('2.67') == Decimal('2.68')\nE    +  where Decimal('2.67') = tax_for(Decimal('26.75'), 'domestic')\nE    +    where Decimal('26.75') = Decimal('26.75')\nE    +  and   Decimal('2.68') = Decimal('2.68')\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up - AssertionEr...\nFAILED tests/test_money.py::test_to_money_rounds_half_up - AssertionError: as...\nFAILED tests/test_orders.py::test_tax_rounds_half_cents_up - AssertionError: ...\n3 failed, 59 passed in 0.16s\n",
+      "ok": false
+    }
+  }
+}

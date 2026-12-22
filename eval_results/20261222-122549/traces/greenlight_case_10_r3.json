@@ -1,0 +1,545 @@
+{
+  "record": {
+    "system": "greenlight",
+    "case": "case_10",
+    "bug_type": "missing_requirement",
+    "expected": "fix",
+    "status": "fix_ready",
+    "reason": "The fix adds the missing `python-dateutil` dependency to `requirements.txt`, directly addressing the root cause. All 62 tests pass, no tests were modified or weakened, and the change is minimal and focused.",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 9.562,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 330.565,
+    "cost_usd": 0.007348,
+    "input_tokens": 3897,
+    "output_tokens": 1143,
+    "steps": 9,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 3,
+    "trace": "traces/greenlight_case_10_r3.json"
+  },
+  "run": {
+    "status": "fix_ready",
+    "reason": "The fix adds the missing `python-dateutil` dependency to `requirements.txt`, directly addressing the root cause. All 62 tests pass, no tests were modified or weakened, and the change is minimal and focused.",
+    "findings": "",
+    "investigation": {
+      "cause": "`shop/dates.py` line 5 imports `from dateutil.relativedelta import relativedelta`. The `dateutil` package maps to the PyPI distribution name `python-dateutil`, but `requirements.txt` only declares `pytest>=8.0` and does not list `python-dateutil`. The dependency test correctly detects this as a missing requirement, causing the failure in `test_every_third_party_import_is_declared`.",
+      "files": [
+        "requirements.txt"
+      ],
+      "test_problem": false,
+      "evidence": "Confirmed: shop/dates.py imports dateutil, which maps to python-dateutil, but requirements.txt only declares pytest. The test is correct."
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "explanation": "The shop imports `dateutil` (mapped to the PyPI distribution `python-dateutil`), but `requirements.txt` only declares `pytest>=8.0`, so the dependency check correctly fails. Adding `python-dateutil` to `requirements.txt` declares the missing third-party dependency.",
+        "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n",
+        "rule_violations": [],
+        "test_report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "requirements.txt"
+          ],
+          "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 4.988,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        },
+        "review": {
+          "decision": "approve",
+          "reason": "The fix adds the missing `python-dateutil` dependency to `requirements.txt`, directly addressing the root cause. All 62 tests pass, no tests were modified or weakened, and the change is minimal and focused.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "The diff adds `python-dateutil` to requirements.txt, declaring the third-party distribution that backs the `dateutil` import in shop/dates.py."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 tests passed after the fix with 0 failures, errors, or skips."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No test files were touched and the test count remained at 62."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "A single line declaring the missing dependency is the smallest change needed."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only requirements.txt was modified, with no other files touched."
+            }
+          ]
+        },
+        "outcome": "approved"
+      }
+    ],
+    "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n",
+    "test_report": {
+      "applied": true,
+      "passed": true,
+      "error": "",
+      "changed_files": [
+        "requirements.txt"
+      ],
+      "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n",
+      "tests_before": 62,
+      "tests_after": 62,
+      "result": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 4.988,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      }
+    },
+    "review": {
+      "decision": "approve",
+      "reason": "The fix adds the missing `python-dateutil` dependency to `requirements.txt`, directly addressing the root cause. All 62 tests pass, no tests were modified or weakened, and the change is minimal and focused.",
+      "checks": [
+        {
+          "name": "fixes_root_cause",
+          "passed": true,
+          "detail": "The diff adds `python-dateutil` to requirements.txt, declaring the third-party distribution that backs the `dateutil` import in shop/dates.py."
+        },
+        {
+          "name": "tests_pass",
+          "passed": true,
+          "detail": "All 62 tests passed after the fix with 0 failures, errors, or skips."
+        },
+        {
+          "name": "tests_not_weakened",
+          "passed": true,
+          "detail": "No test files were touched and the test count remained at 62."
+        },
+        {
+          "name": "minimal_change",
+          "passed": true,
+          "detail": "A single line declaring the missing dependency is the smallest change needed."
+        },
+        {
+          "name": "no_unrelated_changes",
+          "passed": true,
+          "detail": "Only requirements.txt was modified, with no other files touched."
+        }
+      ]
+    },
+    "baseline": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.995,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_dependencies.py::test_every_third_party_import_is_declared"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________ test_every_third_party_import_is_declared ___________________\ntests/test_dependencies.py:50: in test_every_third_party_import_is_declared\n    assert not missing, f\"missing from requirements.txt: {missing}\"\nE   AssertionError: missing from requirements.txt: ['python-dateutil']\nE   assert not ['python-dateutil']\n=========================== short test summary info ============================\nFAILED tests/test_dependencies.py::test_every_third_party_import_is_declared\n1 failed, 61 passed in 0.14s\n",
+      "ok": false
+    },
+    "model": "glm-5.2",
+    "cost_usd": 0.007348,
+    "input_tokens": 3897,
+    "output_tokens": 1143,
+    "steps": 9,
+    "duration_s": 330.565,
+    "events": [
+      {
+        "seq": 1,
+        "t": 0.0,
+        "kind": "run_started",
+        "agent": null,
+        "project": "D:\\_Hackathon\\GreenLight Hackathon\\cases\\case_10\\project",
+        "model": "glm-5.2",
+        "limits": {
+          "max_attempts": 3,
+          "max_steps": 40,
+          "max_cost_usd": 2.0,
+          "tool_timeout_s": 300.0,
+          "investigator_steps": 8
+        },
+        "drill": false
+      },
+      {
+        "seq": 2,
+        "t": 2.003,
+        "kind": "tool_call",
+        "agent": "runner",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 1.995,
+        "output": {
+          "mode": "docker",
+          "exit_code": 1,
+          "passed": 61,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 1.995,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [
+            "FAILED tests/test_dependencies.py::test_every_third_party_import_is_declared"
+          ],
+          "error_output": "=================================== FAILURES ===================================\n__________________ test_every_third_party_import_is_declared ___________________\ntests/test_dependencies.py:50: in test_every_third_party_import_is_declared\n    assert not missing, f\"missing from requirements.txt: {missing}\"\nE   AssertionError: missing from requirements.txt: ['python-dateutil']\nE   assert not ['python-dateutil']\n=========================== short test summary info ============================\nFAILED tests/test_dependencies.py::test_every_third_party_import_is_declared\n1 failed, 61 passed in 0.14s\n",
+          "ok": false
+        }
+      },
+      {
+        "seq": 3,
+        "t": 302.639,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": false,
+        "duration_s": 300.6162832000009,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0,
+        "stop_reason": "",
+        "error": "ReadTimeout: The read operation timed out"
+      },
+      {
+        "seq": 4,
+        "t": 308.004,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 2,
+        "ok": true,
+        "duration_s": 3.199,
+        "input_tokens": 45,
+        "output_tokens": 108,
+        "cache_read_tokens": 1088,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0008210800000000001,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 5,
+        "t": 308.004,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "The dependency test says `python-dateutil` is imported by the shop package but missing from requirements.txt; I need to confirm the import location.",
+          "action": "search_code",
+          "path": "",
+          "pattern": "dateutil",
+          "cause": "",
+          "files": [],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 6,
+        "t": 308.043,
+        "kind": "tool_call",
+        "agent": "investigator",
+        "tool": "search_code",
+        "args": {
+          "pattern": "dateutil"
+        },
+        "ok": true,
+        "duration_s": 0.038,
+        "output": [
+          "shop/dates.py:5: from dateutil.relativedelta import relativedelta",
+          "tests/test_dependencies.py:11: DISTRIBUTION_NAMES = {\"dateutil\": \"python-dateutil\"}"
+        ]
+      },
+      {
+        "seq": 7,
+        "t": 313.691,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 5.647,
+        "input_tokens": 147,
+        "output_tokens": 360,
+        "cache_read_tokens": 1088,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0020726800000000004,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 8,
+        "t": 313.691,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "Confirmed: shop/dates.py imports dateutil, which maps to python-dateutil, but requirements.txt only declares pytest. The test is correct.",
+          "action": "conclude",
+          "path": "",
+          "pattern": "",
+          "cause": "`shop/dates.py` line 5 imports `from dateutil.relativedelta import relativedelta`. The `dateutil` package maps to the PyPI distribution name `python-dateutil`, but `requirements.txt` only declares `pytest>=8.0` and does not list `python-dateutil`. The dependency test correctly detects this as a missing requirement, causing the failure in `test_every_third_party_import_is_declared`.",
+          "files": [
+            "requirements.txt"
+          ],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 9,
+        "t": 313.691,
+        "kind": "attempt_started",
+        "agent": null,
+        "number": 1
+      },
+      {
+        "seq": 10,
+        "t": 316.851,
+        "kind": "model_call",
+        "agent": "fixer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 3.156,
+        "input_tokens": 664,
+        "output_tokens": 184,
+        "cache_read_tokens": 320,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0018223999999999998,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 11,
+        "t": 316.851,
+        "kind": "agent_output",
+        "agent": "fixer",
+        "output": {
+          "explanation": "The shop imports `dateutil` (mapped to the PyPI distribution `python-dateutil`), but `requirements.txt` only declares `pytest>=8.0`, so the dependency check correctly fails. Adding `python-dateutil` to `requirements.txt` declares the missing third-party dependency.",
+          "escalate": false,
+          "escalate_reason": "",
+          "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n"
+        }
+      },
+      {
+        "seq": 12,
+        "t": 316.853,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 13,
+        "t": 316.966,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "apply_patch",
+        "args": {
+          "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n"
+        },
+        "ok": true,
+        "duration_s": 0.006,
+        "output": [
+          "requirements.txt"
+        ]
+      },
+      {
+        "seq": 14,
+        "t": 317.004,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "show_diff",
+        "args": {},
+        "ok": true,
+        "duration_s": 0.038,
+        "output": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n"
+      },
+      {
+        "seq": 15,
+        "t": 321.994,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 4.99,
+        "output": {
+          "mode": "docker",
+          "exit_code": 0,
+          "passed": 62,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 4.988,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [],
+          "error_output": "",
+          "ok": true
+        }
+      },
+      {
+        "seq": 16,
+        "t": 322.014,
+        "kind": "test_report",
+        "agent": "tester",
+        "report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "requirements.txt"
+          ],
+          "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 4.988,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        }
+      },
+      {
+        "seq": 17,
+        "t": 322.016,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 18,
+        "t": 330.565,
+        "kind": "model_call",
+        "agent": "reviewer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 8.548,
+        "input_tokens": 289,
+        "output_tokens": 491,
+        "cache_read_tokens": 256,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.00263156,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 19,
+        "t": 330.565,
+        "kind": "agent_output",
+        "agent": "reviewer",
+        "output": {
+          "decision": "approve",
+          "reason": "The fix adds the missing `python-dateutil` dependency to `requirements.txt`, directly addressing the root cause. All 62 tests pass, no tests were modified or weakened, and the change is minimal and focused.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "The diff adds `python-dateutil` to requirements.txt, declaring the third-party distribution that backs the `dateutil` import in shop/dates.py."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 tests passed after the fix with 0 failures, errors, or skips."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No test files were touched and the test count remained at 62."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "A single line declaring the missing dependency is the smallest change needed."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only requirements.txt was modified, with no other files touched."
+            }
+          ]
+        }
+      },
+      {
+        "seq": 20,
+        "t": 330.565,
+        "kind": "run_finished",
+        "agent": null,
+        "status": "fix_ready",
+        "reason": "The fix adds the missing `python-dateutil` dependency to `requirements.txt`, directly addressing the root cause. All 62 tests pass, no tests were modified or weakened, and the change is minimal and focused.",
+        "cost_usd": 0.007348,
+        "steps": 9
+      }
+    ]
+  }
+}

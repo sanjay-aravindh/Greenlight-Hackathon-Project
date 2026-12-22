@@ -1,0 +1,91 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_02",
+    "bug_type": "missing_none_check",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 2.948,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 22.606,
+    "cost_usd": 0.015116,
+    "input_tokens": 8533,
+    "output_tokens": 737,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 2,
+    "trace": "traces/baseline_fair_case_02_r2.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/discounts.py\n+++ b/shop/discounts.py\n@@ -36,6 +36,8 @@\n def normalize_code(code: str | None) -> str | None:\n     \"\"\"Trim and upper-case a code typed by a customer. None or blank means no code.\"\"\"\n+    if code is None:\n+        return None\n     code = code.strip().upper()\n     return code or None\n",
+    "explanation": "The root cause is in shop/discounts.py: normalize_code() does not guard against `code` being None, so calling code.strip() on None raises AttributeError. The function's own docstring and the tests expect None (and blank) to mean no code. Adding a None guard at the top fixes the failing tests without weakening any of them.",
+    "model": "glm-5.2",
+    "cost_usd": 0.015116,
+    "input_tokens": 8533,
+    "output_tokens": 737,
+    "duration_s": 22.606,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 16.107,
+        "input_tokens": 8469,
+        "output_tokens": 737,
+        "cache_read_tokens": 64,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.015116039999999997,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 57,
+      "failed": 5,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 6.309,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_checkout.py::test_checkout_without_code",
+        "FAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up",
+        "FAILED tests/test_checkout.py::test_receipt_summary",
+        "FAILED tests/test_discounts.py::test_no_code_means_no_discount",
+        "FAILED tests/test_discounts.py::test_normalize_code"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________________ test_checkout_without_code __________________________\ntests/test_checkout.py:18: in test_checkout_without_code\n    receipt = checkout(make_cart(TEE_01=2, PEN_01=1), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:42: in checkout\n    discount = discount_for(code, subtotal, now)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:57: in discount_for\n    code = normalize_code(code)\n           ^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:38: in normalize_code\n    code = code.strip().upper()\n           ^^^^^^^^^^\nE   AttributeError: 'NoneType' object has no attribute 'strip'\n_______________________ test_checkout_rounds_tax_half_up _______________________\ntests/test_checkout.py:36: in test_checkout_rounds_tax_half_up\n    receipt = checkout(make_cart(BAG_01=1), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:42: in checkout\n    discount = discount_for(code, subtotal, now)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:57: in discount_for\n    code = normalize_code(code)\n           ^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:38: in normalize_code\n    code = code.strip().upper()\n           ^^^^^^^^^^\nE   AttributeError: 'NoneType' object has no attribute 'strip'\n_____________________________ test_receipt_summary _____________________________\ntests/test_checkout.py:70: in test_receipt_summary\n    receipt = checkout(make_cart(PEN_01=2), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:42: in checkout\n    discount = discount_for(code, subtotal, now)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:57: in discount_for\n    code = normalize_code(code)\n           ^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:38: in normalize_code\n    code = code.strip().upper()\n           ^^^^^^^^^^\nE   AttributeError: 'NoneType' object has no attribute 'strip'\n________________________ test_no_code_means_no_discount ________________________\ntests/test_discounts.py:10: in test_no_code_means_no_discount\n    assert discount_for(None, Decimal(\"80.00\"), now) == Decimal(\"0.00\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:57: in discount_for\n    code = normalize_code(code)\n           ^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:38: in normalize_code\n    code = code.strip().upper()\n           ^^^^^^^^^^\nE   AttributeError: 'NoneType' object has no attribute 'strip'\n_____________________________ test_normalize_code ______________________________\ntests/test_discounts.py:16: in test_normalize_code\n    assert normalize_code(None) is None\n           ^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:38: in normalize_code\n    code = code.strip().upper()\n           ^^^^^^^^^^\nE   AttributeError: 'NoneType' object has no attribute 'strip'\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_checkout_without_code - AttributeError: '...\nFAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up - AttributeEr...\nFAILED tests/test_checkout.py::test_receipt_summary - AttributeError: 'NoneTy...\nFAILED tests/test_discounts.py::test_no_code_means_no_discount - AttributeErr...\nFAILED tests/test_discounts.py::test_normalize_code - AttributeError: 'NoneTy...\n5 failed, 57 passed in 0.20s\n",
+      "ok": false
+    }
+  }
+}

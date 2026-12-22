@@ -1,0 +1,87 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_10",
+    "bug_type": "missing_requirement",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.951,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 9.265,
+    "cost_usd": 0.012927,
+    "input_tokens": 7825,
+    "output_tokens": 498,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 2,
+    "trace": "traces/baseline_fair_case_10_r2.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/requirements.txt\n+++ b/requirements.txt\n@@ -1 +1,2 @@\n pytest>=8.0\n+python-dateutil>=2.8\n",
+    "explanation": "The shop imports `dateutil` in `shop/dates.py` but `requirements.txt` only declares `pytest`. The dependency test maps `dateutil` to its PyPI name `python-dateutil` and reports it as missing. Declaring the dependency fixes the root cause.",
+    "model": "glm-5.2",
+    "cost_usd": 0.012927,
+    "input_tokens": 7825,
+    "output_tokens": 498,
+    "duration_s": 9.265,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 7.481,
+        "input_tokens": 7633,
+        "output_tokens": 498,
+        "cache_read_tokens": 192,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.012927319999999999,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.767,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_dependencies.py::test_every_third_party_import_is_declared"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________ test_every_third_party_import_is_declared ___________________\ntests/test_dependencies.py:50: in test_every_third_party_import_is_declared\n    assert not missing, f\"missing from requirements.txt: {missing}\"\nE   AssertionError: missing from requirements.txt: ['python-dateutil']\nE   assert not ['python-dateutil']\n=========================== short test summary info ============================\nFAILED tests/test_dependencies.py::test_every_third_party_import_is_declared\n1 failed, 61 passed in 0.13s\n",
+      "ok": false
+    }
+  }
+}

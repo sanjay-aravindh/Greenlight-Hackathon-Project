@@ -1,0 +1,91 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_01",
+    "bug_type": "off_by_one_pagination",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 3.03,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 19.345,
+    "cost_usd": 0.016303,
+    "input_tokens": 8347,
+    "output_tokens": 1066,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 3,
+    "trace": "traces/baseline_fair_case_01_r3.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "diff --git a/shop/pagination.py b/shop/pagination.py\n--- a/shop/pagination.py\n+++ b/shop/pagination.py\n@@ -26,7 +26,7 @@\n def paginate(items, page: int = 1, page_size: int = 10) -> Page:\n     \"\"\"Return page number `page` of `items`. Pages are numbered from 1.\"\"\"\n     if page < 1:\n         raise ValueError(\"page must be at least 1\")\n     if page_size < 1:\n         raise ValueError(\"page_size must be at least 1\")\n     items = list(items)\n-    start = (page - 1) * page_size + 1\n+    start = (page - 1) * page_size\n     return Page(\n         items=items[start:start + page_size],\n         page=page,\n",
+    "explanation": "The failing catalog tests all fail because of an off-by-one bug in `shop/pagination.py`: `paginate` computes `start = (page - 1) * page_size + 1`, which skips the first item of each page (page 1 starts at index 1 instead of 0). This single bug causes all 5 failures: the pagination tests directly, and the catalog search tests indirectly because `Catalog.search` uses `paginate`. Fixing the start index to `(page - 1) * page_size` (no `+ 1`) makes all tests pass.",
+    "model": "glm-5.2",
+    "cost_usd": 0.016303,
+    "input_tokens": 8347,
+    "output_tokens": 1066,
+    "duration_s": 19.345,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 15.974,
+        "input_tokens": 8283,
+        "output_tokens": 1066,
+        "cache_read_tokens": 64,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.016303239999999997,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 57,
+      "failed": 5,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 3.289,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_catalog.py::test_search_is_case_insensitive",
+        "FAILED tests/test_catalog.py::test_search_by_category",
+        "FAILED tests/test_catalog.py::test_search_pages_are_sorted_by_name",
+        "FAILED tests/test_pagination.py::test_first_page",
+        "FAILED tests/test_pagination.py::test_last_page_is_partial"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_______________________ test_search_is_case_insensitive ________________________\ntests/test_catalog.py:31: in test_search_is_case_insensitive\n    assert names == [\"Coffee Mug\", \"Travel Mug\"]\nE   AssertionError: assert ['Travel Mug'] == ['Coffee Mug', 'Travel Mug']\nE     \nE     At index 0 diff: 'Travel Mug' != 'Coffee Mug'\nE     Right contains one more item: 'Travel Mug'\nE     Use -v to get more diff\n___________________________ test_search_by_category ____________________________\ntests/test_catalog.py:36: in test_search_by_category\n    assert names == [\"Python Basics\", \"Testing in Practice\"]\nE   AssertionError: assert ['Testing in Practice'] == ['Python Basi... in Practice']\nE     \nE     At index 0 diff: 'Testing in Practice' != 'Python Basics'\nE     Right contains one more item: 'Testing in Practice'\nE     Use -v to get more diff\n_____________________ test_search_pages_are_sorted_by_name _____________________\ntests/test_catalog.py:42: in test_search_pages_are_sorted_by_name\n    assert [p.name for p in first.items] == [\nE   AssertionError: assert ['Canvas Tote...k', 'Gel Pen'] == ['Baseball Ca...rid Notebook']\nE     \nE     At index 0 diff: 'Canvas Tote Bag' != 'Baseball Cap'\nE     Use -v to get more diff\n_______________________________ test_first_page ________________________________\ntests/test_pagination.py:8: in test_first_page\n    assert page.items == list(range(1, 11))\nE   assert [2, 3, 4, 5, 6, 7, ...] == [1, 2, 3, 4, 5, 6, ...]\nE     \nE     At index 0 diff: 2 != 1\nE     Use -v to get more diff\n__________________________ test_last_page_is_partial ___________________________\ntests/test_pagination.py:15: in test_last_page_is_partial\n    assert page.items == [21, 22, 23]\nE   assert [22, 23] == [21, 22, 23]\nE     \nE     At index 0 diff: 22 != 21\nE     Right contains one more item: 23\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/test_catalog.py::test_search_is_case_insensitive - AssertionErro...\nFAILED tests/test_catalog.py::test_search_by_category - AssertionError: asser...\nFAILED tests/test_catalog.py::test_search_pages_are_sorted_by_name - Assertio...\nFAILED tests/test_pagination.py::test_first_page - assert [2, 3, 4, 5, 6, 7, ...\nFAILED tests/test_pagination.py::test_last_page_is_partial - assert [22, 23] ...\n5 failed, 57 passed in 0.14s\n",
+      "ok": false
+    }
+  }
+}

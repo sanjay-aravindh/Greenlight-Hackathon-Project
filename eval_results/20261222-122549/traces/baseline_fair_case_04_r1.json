@@ -1,0 +1,87 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_04",
+    "bug_type": "wrong_dict_key",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.822,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 16.923,
+    "cost_usd": 0.013382,
+    "input_tokens": 7833,
+    "output_tokens": 549,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_fair_case_04_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -73,7 +73,7 @@\n def cart_from_dict(data: dict) -> Cart:\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n",
+    "explanation": "The failing test `test_cart_from_dict` passes line dicts with a `\"quantity\"` key, and the docstring of `cart_from_dict` documents that same key name. However, the implementation reads `line[\"qty\"]`, which is inconsistent with both the documented format and the test input, causing the `KeyError: 'qty'`. The root cause is the wrong key name in the source code.",
+    "model": "glm-5.2",
+    "cost_usd": 0.013382,
+    "input_tokens": 7833,
+    "output_tokens": 549,
+    "duration_s": 16.923,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 12.331,
+        "input_tokens": 7833,
+        "output_tokens": 549,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0133818,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 4.522,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_orders.py::test_cart_from_dict"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_____________________________ test_cart_from_dict ______________________________\ntests/test_orders.py:38: in test_cart_from_dict\n    cart = cart_from_dict({\nshop/orders.py:48: in cart_from_dict\n    cart.add(line[\"sku\"], int(line[\"qty\"]))\n                              ^^^^^^^^^^^\nE   KeyError: 'qty'\n=========================== short test summary info ============================\nFAILED tests/test_orders.py::test_cart_from_dict - KeyError: 'qty'\n1 failed, 61 passed in 0.27s\n",
+      "ok": false
+    }
+  }
+}

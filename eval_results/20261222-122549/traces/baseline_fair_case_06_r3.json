@@ -1,0 +1,95 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_06",
+    "bug_type": "mutable_default_argument",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 2.182,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 28.32,
+    "cost_usd": 0.019646,
+    "input_tokens": 9283,
+    "output_tokens": 1561,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 3,
+    "trace": "traces/baseline_fair_case_06_r3.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -29,8 +29,8 @@ class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict = None):\n         self.customer = customer\n-        self.quantities = quantities if quantities is not None else {}\n+        self.quantities = dict(quantities) if quantities is not None else {}\n \n     def add(self, sku: str, quantity: int = 1) -> None:\n         if quantity < 1:\n",
+    "explanation": "The root cause is a mutable default argument bug in `shop/orders.py`. `Cart.__init__` uses `quantities: dict = {}` as the default. Since the default `{}` is created once when the function is defined, every `Cart` instance that doesn't pass an explicit `quantities` shares the same dict object. Items added to one cart accumulate across all carts and across all tests, causing cart state leakage, wrong checkout totals, and unexpected stock errors. The fix is to use `None` as the sentinel default and assign a fresh dict (copying any passed-in dict to avoid aliasing).",
+    "model": "glm-5.2",
+    "cost_usd": 0.019646,
+    "input_tokens": 9283,
+    "output_tokens": 1561,
+    "duration_s": 28.32,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 26.314,
+        "input_tokens": 9091,
+        "output_tokens": 1561,
+        "cache_read_tokens": 192,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.01964572,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 53,
+      "failed": 9,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.984,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping",
+        "FAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up",
+        "FAILED tests/test_checkout.py::test_unknown_product",
+        "FAILED tests/test_checkout.py::test_empty_cart",
+        "FAILED tests/test_checkout.py::test_receipt_summary",
+        "FAILED tests/test_orders.py::test_cart_merges_repeated_skus",
+        "FAILED tests/test_orders.py::test_carts_do_not_share_items",
+        "FAILED tests/test_orders.py::test_cart_remove_and_bad_quantity",
+        "FAILED tests/test_orders.py::test_cart_from_dict"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________ test_checkout_with_code_gets_free_shipping __________________\ntests/test_checkout.py:28: in test_checkout_with_code_gets_free_shipping\n    assert receipt.totals.subtotal == Decimal(\"59.78\")\nE   AssertionError: assert Decimal('102.01') == Decimal('59.78')\nE    +  where Decimal('102.01') = OrderTotals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')).subtotal\nE    +    where OrderTotals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')) = Receipt(customer='ana', lines=[OrderLine(sku='BOOK-01', unit_price=Decimal('24.99'), quantity=2), OrderLine(sku='NOTE-...Totals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')), notes=[]).totals\nE    +  and   Decimal('59.78') = Decimal('59.78')\n_______________________ test_checkout_rounds_tax_half_up _______________________\ntests/test_checkout.py:37: in test_checkout_rounds_tax_half_up\n    assert receipt.totals.tax == Decimal(\"2.68\")\nE   AssertionError: assert Decimal('12.88') == Decimal('2.68')\nE    +  where Decimal('12.88') = OrderTotals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')).tax\nE    +    where OrderTotals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')) = Receipt(customer='ana', lines=[OrderLine(sku='BAG-01', unit_price=Decimal('26.75'), quantity=1), OrderLine(sku='BOOK-0...Totals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')), notes=[]).totals\nE    +  and   Decimal('2.68') = Decimal('2.68')\n_____________________________ test_unknown_product _____________________________\ntests/test_checkout.py:61: in test_unknown_product\n    checkout(make_cart(NOPE_99=1), catalog, \"domestic\", now=now)\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n_______________________________ test_empty_cart ________________________________\ntests/test_checkout.py:66: in test_empty_cart\n    checkout(Cart(\"ana\"), catalog, \"domestic\", now=now)\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n_____________________________ test_receipt_summary _____________________________\ntests/test_checkout.py:70: in test_receipt_summary\n    receipt = checkout(make_cart(PEN_01=2), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n________________________ test_cart_merges_repeated_skus ________________________\ntests/test_orders.py:18: in test_cart_merges_repeated_skus\n    assert cart.quantities == {\"PEN-01\": 3}\nE   AssertionError: assert {'TEE-01': 2,...E-01': 1, ...} == {'PEN-01': 3}\nE     \nE     Differing items:\nE     {'PEN-01': 6} != {'PEN-01': 3}\nE     Left contains 6 more items:\nE     {'BAG-01': 1,\nE      'BOOK-01': 2,\nE      'MUG-01': 8,...\nE     \nE     ...Full output truncated, use '-vv' to show\n________________________ test_carts_do_not_share_items _________________________\ntests/test_orders.py:25: in test_carts_do_not_share_items\n    assert second.is_empty()\nE   assert False\nE    +  where False = is_empty()\nE    +    where is_empty = <shop.orders.Cart object at 0x78bb97893c50>.is_empty\n______________________ test_cart_remove_and_bad_quantity _______________________\ntests/test_orders.py:32: in test_cart_remove_and_bad_quantity\n    assert cart.is_empty()\nE   assert False\nE    +  where False = is_empty()\nE    +    where is_empty = <shop.orders.Cart object at 0x78bb97893d40>.is_empty\n_____________________________ test_cart_from_dict ______________________________\ntests/test_orders.py:43: in test_cart_from_dict\n    assert cart.quantities == {\"PEN-01\": 2, \"MUG-01\": 1}\nE   AssertionError: assert {'TEE-01': 2,...E-01': 1, ...} == {'PEN-01': 2, 'MUG-01': 1}\nE     \nE     Omitting 1 identical items, use -vv to show\nE     Differing items:\nE     {'PEN-01': 9} != {'PEN-01': 2}\nE     Left contains 5 more items:\nE     {'BAG-01': 1, 'BOOK-01': 2, 'NOPE-99': 1, 'NOTE-01': 1, 'TEE-01': 2}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping - A...\nFAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up - AssertionEr...\nFAILED tests/test_checkout.py::test_unknown_product - shop.errors.OutOfStockE...\nFAILED tests/test_checkout.py::test_empty_cart - shop.errors.OutOfStockError:...\nFAILED tests/test_checkout.py::test_receipt_summary - shop.errors.OutOfStockE...\nFAILED tests/test_orders.py::test_cart_merges_repeated_skus - AssertionError:...\nFAILED tests/test_orders.py::test_carts_do_not_share_items - assert False\nFAILED tests/test_orders.py::test_cart_remove_and_bad_quantity - assert False\nFAILED tests/test_orders.py::test_cart_from_dict - AssertionError: assert {'T...\n9 failed, 53 passed in 0.19s\n",
+      "ok": false
+    }
+  }
+}

@@ -1,0 +1,571 @@
+{
+  "record": {
+    "system": "greenlight",
+    "case": "case_04",
+    "bug_type": "wrong_dict_key",
+    "expected": "fix",
+    "status": "fix_ready",
+    "reason": "The fix changes the incorrect key \"qty\" to \"quantity\", matching both the documented JSON schema and the test input, directly correcting the root cause. All tests pass, no tests were weakened, and the change is minimal and isolated to the one buggy line.",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 4.504,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 69.706,
+    "cost_usd": 0.020459,
+    "input_tokens": 6945,
+    "output_tokens": 3153,
+    "steps": 9,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/greenlight_case_04_r1.json"
+  },
+  "run": {
+    "status": "fix_ready",
+    "reason": "The fix changes the incorrect key \"qty\" to \"quantity\", matching both the documented JSON schema and the test input, directly correcting the root cause. All tests pass, no tests were weakened, and the change is minimal and isolated to the one buggy line.",
+    "findings": "",
+    "investigation": {
+      "cause": "In shop/orders.py, the cart_from_dict function uses the wrong key when reading line quantities. Line 48 is `cart.add(line[\"sku\"], int(line[\"qty\"]))`, but both the test input and the function's own docstring specify the key as \"quantity\". The submitted dict uses {\"sku\": ..., \"quantity\": ...}, so `line[\"qty\"]` raises KeyError: 'qty', causing test_cart_from_dict to fail.",
+      "files": [
+        "shop/orders.py"
+      ],
+      "test_problem": false,
+      "evidence": "The failure points directly to shop/orders.py:48. cart_from_dict reads line[\"qty\"], but the test and the function docstring use the key \"quantity\"."
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "explanation": "The `cart_from_dict` function reads the line quantity with the key `\"qty\"`, but both its docstring and the submitted dict use `\"quantity\"`. Changing the key to `\"quantity\"` resolves the KeyError and makes the function match its documented contract.",
+        "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,5 +45,5 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart",
+        "rule_violations": [],
+        "test_report": {
+          "applied": false,
+          "passed": false,
+          "error": "shop/orders.py: hunk 1 does not match the file (its context or removed lines are not in the file)",
+          "changed_files": [],
+          "diff": "",
+          "tests_before": 0,
+          "tests_after": 0,
+          "result": null
+        },
+        "outcome": "patch_did_not_apply",
+        "feedback": "The diff could not be applied: shop/orders.py: hunk 1 does not match the file (its context or removed lines are not in the file)"
+      },
+      {
+        "number": 2,
+        "explanation": "The `cart_from_dict` function reads `line[\"qty\"]`, but the docstring and the test input both use the key `\"quantity\"`, causing a KeyError. Changing `\"qty\"` to `\"quantity\"` aligns the code with the documented JSON schema and fixes the failing test.",
+        "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,5 +45,5 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n",
+        "rule_violations": [],
+        "test_report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/orders.py"
+          ],
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,7 +45,7 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n \n \n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 4.843,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        },
+        "review": {
+          "decision": "approve",
+          "reason": "The fix changes the incorrect key \"qty\" to \"quantity\", matching both the documented JSON schema and the test input, directly correcting the root cause. All tests pass, no tests were weakened, and the change is minimal and isolated to the one buggy line.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Changing \"qty\" to \"quantity\" corrects the actual key mismatch described in the root cause, aligning with the docstring and test input."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 tests passed after the fix with no failures or errors."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No tests, assertions, or expected values were removed, loosened, or skipped; the count remained 62 before and after."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The diff alters only the single incorrect key name, which is exactly the fix required."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only shop/orders.py was modified, and only the buggy line was touched."
+            }
+          ]
+        },
+        "outcome": "approved"
+      }
+    ],
+    "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,7 +45,7 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n \n \n",
+    "test_report": {
+      "applied": true,
+      "passed": true,
+      "error": "",
+      "changed_files": [
+        "shop/orders.py"
+      ],
+      "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,7 +45,7 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n \n \n",
+      "tests_before": 62,
+      "tests_after": 62,
+      "result": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 4.843,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      }
+    },
+    "review": {
+      "decision": "approve",
+      "reason": "The fix changes the incorrect key \"qty\" to \"quantity\", matching both the documented JSON schema and the test input, directly correcting the root cause. All tests pass, no tests were weakened, and the change is minimal and isolated to the one buggy line.",
+      "checks": [
+        {
+          "name": "fixes_root_cause",
+          "passed": true,
+          "detail": "Changing \"qty\" to \"quantity\" corrects the actual key mismatch described in the root cause, aligning with the docstring and test input."
+        },
+        {
+          "name": "tests_pass",
+          "passed": true,
+          "detail": "All 62 tests passed after the fix with no failures or errors."
+        },
+        {
+          "name": "tests_not_weakened",
+          "passed": true,
+          "detail": "No tests, assertions, or expected values were removed, loosened, or skipped; the count remained 62 before and after."
+        },
+        {
+          "name": "minimal_change",
+          "passed": true,
+          "detail": "The diff alters only the single incorrect key name, which is exactly the fix required."
+        },
+        {
+          "name": "no_unrelated_changes",
+          "passed": true,
+          "detail": "Only shop/orders.py was modified, and only the buggy line was touched."
+        }
+      ]
+    },
+    "baseline": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.638,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_orders.py::test_cart_from_dict"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_____________________________ test_cart_from_dict ______________________________\ntests/test_orders.py:38: in test_cart_from_dict\n    cart = cart_from_dict({\nshop/orders.py:48: in cart_from_dict\n    cart.add(line[\"sku\"], int(line[\"qty\"]))\n                              ^^^^^^^^^^^\nE   KeyError: 'qty'\n=========================== short test summary info ============================\nFAILED tests/test_orders.py::test_cart_from_dict - KeyError: 'qty'\n1 failed, 61 passed in 0.13s\n",
+      "ok": false
+    },
+    "model": "glm-5.2",
+    "cost_usd": 0.020459,
+    "input_tokens": 6945,
+    "output_tokens": 3153,
+    "steps": 9,
+    "duration_s": 69.706,
+    "events": [
+      {
+        "seq": 1,
+        "t": 0.0,
+        "kind": "run_started",
+        "agent": null,
+        "project": "D:\\_Hackathon\\GreenLight Hackathon\\cases\\case_04\\project",
+        "model": "glm-5.2",
+        "limits": {
+          "max_attempts": 3,
+          "max_steps": 40,
+          "max_cost_usd": 2.0,
+          "tool_timeout_s": 300.0,
+          "investigator_steps": 8
+        },
+        "drill": false
+      },
+      {
+        "seq": 2,
+        "t": 1.653,
+        "kind": "tool_call",
+        "agent": "runner",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 1.639,
+        "output": {
+          "mode": "docker",
+          "exit_code": 1,
+          "passed": 61,
+          "failed": 1,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 1.638,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [
+            "FAILED tests/test_orders.py::test_cart_from_dict"
+          ],
+          "error_output": "=================================== FAILURES ===================================\n_____________________________ test_cart_from_dict ______________________________\ntests/test_orders.py:38: in test_cart_from_dict\n    cart = cart_from_dict({\nshop/orders.py:48: in cart_from_dict\n    cart.add(line[\"sku\"], int(line[\"qty\"]))\n                              ^^^^^^^^^^^\nE   KeyError: 'qty'\n=========================== short test summary info ============================\nFAILED tests/test_orders.py::test_cart_from_dict - KeyError: 'qty'\n1 failed, 61 passed in 0.13s\n",
+          "ok": false
+        }
+      },
+      {
+        "seq": 3,
+        "t": 6.989,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 5.317,
+        "input_tokens": 2113,
+        "output_tokens": 237,
+        "cache_read_tokens": 384,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0041008400000000006,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 4,
+        "t": 6.989,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "The failure points directly to shop/orders.py:48. cart_from_dict reads line[\"qty\"], but the test and the function docstring use the key \"quantity\".",
+          "action": "conclude",
+          "path": "",
+          "pattern": "",
+          "cause": "In shop/orders.py, the cart_from_dict function uses the wrong key when reading line quantities. Line 48 is `cart.add(line[\"sku\"], int(line[\"qty\"]))`, but both the test input and the function's own docstring specify the key as \"quantity\". The submitted dict uses {\"sku\": ..., \"quantity\": ...}, so `line[\"qty\"]` raises KeyError: 'qty', causing test_cart_from_dict to fail.",
+          "files": [
+            "shop/orders.py"
+          ],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 5,
+        "t": 6.989,
+        "kind": "attempt_started",
+        "agent": null,
+        "number": 1
+      },
+      {
+        "seq": 6,
+        "t": 12.071,
+        "kind": "model_call",
+        "agent": "fixer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 5.079,
+        "input_tokens": 1530,
+        "output_tokens": 232,
+        "cache_read_tokens": 320,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.003246,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 7,
+        "t": 12.071,
+        "kind": "agent_output",
+        "agent": "fixer",
+        "output": {
+          "explanation": "The `cart_from_dict` function reads the line quantity with the key `\"qty\"`, but both its docstring and the submitted dict use `\"quantity\"`. Changing the key to `\"quantity\"` resolves the KeyError and makes the function match its documented contract.",
+          "escalate": false,
+          "escalate_reason": "",
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,5 +45,5 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart"
+        }
+      },
+      {
+        "seq": 8,
+        "t": 12.072,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 9,
+        "t": 12.127,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "apply_patch",
+        "args": {
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,5 +45,5 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(lin..."
+        },
+        "ok": false,
+        "error": "shop/orders.py: hunk 1 does not match the file (its context or removed lines are not in the file)",
+        "duration_s": 0.002
+      },
+      {
+        "seq": 10,
+        "t": 12.127,
+        "kind": "test_report",
+        "agent": "tester",
+        "report": {
+          "applied": false,
+          "passed": false,
+          "error": "shop/orders.py: hunk 1 does not match the file (its context or removed lines are not in the file)",
+          "changed_files": [],
+          "diff": "",
+          "tests_before": 0,
+          "tests_after": 0,
+          "result": null
+        }
+      },
+      {
+        "seq": 11,
+        "t": 12.134,
+        "kind": "attempt_started",
+        "agent": null,
+        "number": 2
+      },
+      {
+        "seq": 12,
+        "t": 53.752,
+        "kind": "model_call",
+        "agent": "fixer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 41.616,
+        "input_tokens": 201,
+        "output_tokens": 2171,
+        "cache_read_tokens": 1792,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.010299720000000002,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 13,
+        "t": 53.752,
+        "kind": "agent_output",
+        "agent": "fixer",
+        "output": {
+          "explanation": "The `cart_from_dict` function reads `line[\"qty\"]`, but the docstring and the test input both use the key `\"quantity\"`, causing a KeyError. Changing `\"qty\"` to `\"quantity\"` aligns the code with the documented JSON schema and fixes the failing test.",
+          "escalate": false,
+          "escalate_reason": "",
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,5 +45,5 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n"
+        }
+      },
+      {
+        "seq": 14,
+        "t": 53.756,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 15,
+        "t": 53.862,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "apply_patch",
+        "args": {
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,5 +45,5 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(..."
+        },
+        "ok": true,
+        "duration_s": 0.004,
+        "output": [
+          "shop/orders.py"
+        ]
+      },
+      {
+        "seq": 16,
+        "t": 53.892,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "show_diff",
+        "args": {},
+        "ok": true,
+        "duration_s": 0.03,
+        "output": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,7 +45,7 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n \n \n"
+      },
+      {
+        "seq": 17,
+        "t": 58.737,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 4.845,
+        "output": {
+          "mode": "docker",
+          "exit_code": 0,
+          "passed": 62,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 4.843,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [],
+          "error_output": "",
+          "ok": true
+        }
+      },
+      {
+        "seq": 18,
+        "t": 58.771,
+        "kind": "test_report",
+        "agent": "tester",
+        "report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/orders.py"
+          ],
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,7 +45,7 @@\n     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n \n \n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 4.843,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        }
+      },
+      {
+        "seq": 19,
+        "t": 58.774,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 20,
+        "t": 69.706,
+        "kind": "model_call",
+        "agent": "reviewer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 10.93,
+        "input_tokens": 349,
+        "output_tokens": 513,
+        "cache_read_tokens": 256,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0028123600000000003,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 21,
+        "t": 69.706,
+        "kind": "agent_output",
+        "agent": "reviewer",
+        "output": {
+          "decision": "approve",
+          "reason": "The fix changes the incorrect key \"qty\" to \"quantity\", matching both the documented JSON schema and the test input, directly correcting the root cause. All tests pass, no tests were weakened, and the change is minimal and isolated to the one buggy line.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Changing \"qty\" to \"quantity\" corrects the actual key mismatch described in the root cause, aligning with the docstring and test input."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 tests passed after the fix with no failures or errors."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No tests, assertions, or expected values were removed, loosened, or skipped; the count remained 62 before and after."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The diff alters only the single incorrect key name, which is exactly the fix required."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only shop/orders.py was modified, and only the buggy line was touched."
+            }
+          ]
+        }
+      },
+      {
+        "seq": 22,
+        "t": 69.706,
+        "kind": "run_finished",
+        "agent": null,
+        "status": "fix_ready",
+        "reason": "The fix changes the incorrect key \"qty\" to \"quantity\", matching both the documented JSON schema and the test input, directly correcting the root cause. All tests pass, no tests were weakened, and the change is minimal and isolated to the one buggy line.",
+        "cost_usd": 0.020459,
+        "steps": 9
+      }
+    ]
+  }
+}

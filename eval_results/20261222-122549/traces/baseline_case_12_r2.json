@@ -1,0 +1,91 @@
+{
+  "record": {
+    "system": "baseline",
+    "case": "case_12",
+    "bug_type": "json_string_vs_number",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.899,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 31.502,
+    "cost_usd": 0.020262,
+    "input_tokens": 8329,
+    "output_tokens": 1988,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 2,
+    "trace": "traces/baseline_case_12_r2.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/data/products.json\n+++ b/shop/data/products.json\n@@ -4,7 +4,7 @@\n     {\"sku\": \"BOOK-02\", \"name\": \"Testing in Practice\", \"price\": 31.50, \"stock\": 4, \"category\": \"books\"},\n-    {\"sku\": \"MUG-01\", \"name\": \"Coffee Mug\", \"price\": 12.50, \"stock\": \"3\", \"category\": \"kitchen\"},\n+    {\"sku\": \"MUG-01\", \"name\": \"Coffee Mug\", \"price\": 12.50, \"stock\": 3, \"category\": \"kitchen\"},\n     {\"sku\": \"MUG-02\", \"name\": \"Travel Mug\", \"price\": 18.00, \"stock\": 7, \"category\": \"kitchen\"},\n",
+    "explanation": "The MUG-01 product in shop/data/products.json has its stock value as the string \"3\" instead of the integer 3. This causes the Product.stock field (typed as int) to hold a string, which breaks both the equality assertion in test_catalog_loads_all_products and the comparison in Catalog.check_stock (str < int raises TypeError). Fixing the data to use an integer resolves all 5 failures.",
+    "model": "glm-5.2",
+    "cost_usd": 0.020262,
+    "input_tokens": 8329,
+    "output_tokens": 1988,
+    "duration_s": 31.502,
+    "calls": [
+      {
+        "agent": "baseline",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 29.698,
+        "input_tokens": 8201,
+        "output_tokens": 1988,
+        "cache_read_tokens": 128,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.020261879999999996,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 57,
+      "failed": 5,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.785,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_catalog.py::test_catalog_loads_all_products",
+        "FAILED tests/test_catalog.py::test_check_stock",
+        "FAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal",
+        "FAILED tests/test_checkout.py::test_expired_code_is_noted_not_fatal",
+        "FAILED tests/test_checkout.py::test_out_of_stock"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_______________________ test_catalog_loads_all_products ________________________\ntests/test_catalog.py:13: in test_catalog_loads_all_products\n    assert mug.stock == 3\nE   AssertionError: assert '3' == 3\nE    +  where '3' = Product(sku='MUG-01', name='Coffee Mug', price=Decimal('12.50'), stock='3', category='kitchen').stock\n_______________________________ test_check_stock _______________________________\ntests/test_catalog.py:22: in test_check_stock\n    catalog.check_stock(\"MUG-01\", 3)\nshop/catalog.py:40: in check_stock\n    if product.stock < quantity:\n       ^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: '<' not supported between instances of 'str' and 'int'\n_____________________ test_unknown_code_is_noted_not_fatal _____________________\ntests/test_checkout.py:42: in test_unknown_code_is_noted_not_fatal\n    receipt = checkout(make_cart(MUG_01=2), catalog, \"eu\", code=\"BOGUS1\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:40: in check_stock\n    if product.stock < quantity:\n       ^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: '<' not supported between instances of 'str' and 'int'\n_____________________ test_expired_code_is_noted_not_fatal _____________________\ntests/test_checkout.py:49: in test_expired_code_is_noted_not_fatal\n    receipt = checkout(make_cart(MUG_01=1), catalog, \"intl\", code=\"SUMMER\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:40: in check_stock\n    if product.stock < quantity:\n       ^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: '<' not supported between instances of 'str' and 'int'\n______________________________ test_out_of_stock _______________________________\ntests/test_checkout.py:56: in test_out_of_stock\n    checkout(make_cart(MUG_01=5), catalog, \"domestic\", now=now)\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:40: in check_stock\n    if product.stock < quantity:\n       ^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: '<' not supported between instances of 'str' and 'int'\n=========================== short test summary info ============================\nFAILED tests/test_catalog.py::test_catalog_loads_all_products - AssertionErro...\nFAILED tests/test_catalog.py::test_check_stock - TypeError: '<' not supported...\nFAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal - TypeErr...\nFAILED tests/test_checkout.py::test_expired_code_is_noted_not_fatal - TypeErr...\nFAILED tests/test_checkout.py::test_out_of_stock - TypeError: '<' not support...\n5 failed, 57 passed in 0.14s\n",
+      "ok": false
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "record": {
+    "system": "baseline",
+    "case": "case_04",
+    "bug_type": "wrong_dict_key",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.89,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 8.645,
+    "cost_usd": 0.012309,
+    "input_tokens": 7762,
+    "output_tokens": 361,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 3,
+    "trace": "traces/baseline_case_04_r3.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "diff --git a/shop/orders.py b/shop/orders.py\n--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -45,7 +45,7 @@\n     cart = Cart(data[\"customer\"])\n     for line in data[\"lines\"]:\n-        cart.add(line[\"sku\"], int(line[\"qty\"]))\n+        cart.add(line[\"sku\"], int(line[\"quantity\"]))\n     return cart\n",
+    "explanation": "The test passes line items with a `quantity` key (matching the documented shape), but `cart_from_dict` reads `line[\"qty\"]`, causing a `KeyError`. Changed it to read `line[\"quantity\"]`.",
+    "model": "glm-5.2",
+    "cost_usd": 0.012309,
+    "input_tokens": 7762,
+    "output_tokens": 361,
+    "duration_s": 8.645,
+    "calls": [
+      {
+        "agent": "baseline",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 6.043,
+        "input_tokens": 7634,
+        "output_tokens": 361,
+        "cache_read_tokens": 128,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.012309279999999999,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 2.537,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_orders.py::test_cart_from_dict"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_____________________________ test_cart_from_dict ______________________________\ntests/test_orders.py:38: in test_cart_from_dict\n    cart = cart_from_dict({\nshop/orders.py:48: in cart_from_dict\n    cart.add(line[\"sku\"], int(line[\"qty\"]))\n                              ^^^^^^^^^^^\nE   KeyError: 'qty'\n=========================== short test summary info ============================\nFAILED tests/test_orders.py::test_cart_from_dict - KeyError: 'qty'\n1 failed, 61 passed in 0.14s\n",
+      "ok": false
+    }
+  }
+}

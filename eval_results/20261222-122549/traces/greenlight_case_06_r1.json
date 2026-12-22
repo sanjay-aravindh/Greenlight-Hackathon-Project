@@ -1,0 +1,541 @@
+{
+  "record": {
+    "system": "greenlight",
+    "case": "case_06",
+    "bug_type": "mutable_default_argument",
+    "expected": "fix",
+    "status": "fix_ready",
+    "reason": "The one-line fix changes the mutable default `quantities: dict = {}` to `quantities: dict | None = None`, letting the existing `if quantities is not None else {}` guard create a fresh dict per Cart. This directly addresses the shared-state root cause, all 62 tests pass, and no tests or unrelated code were touched.",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.617,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 52.109,
+    "cost_usd": 0.026553,
+    "input_tokens": 16785,
+    "output_tokens": 2319,
+    "steps": 9,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/greenlight_case_06_r1.json"
+  },
+  "run": {
+    "status": "fix_ready",
+    "reason": "The one-line fix changes the mutable default `quantities: dict = {}` to `quantities: dict | None = None`, letting the existing `if quantities is not None else {}` guard create a fresh dict per Cart. This directly addresses the shared-state root cause, all 62 tests pass, and no tests or unrelated code were touched.",
+    "findings": "",
+    "investigation": {
+      "cause": "In shop/orders.py, Cart.__init__ uses a mutable default argument: `def __init__(self, customer: str, quantities: dict = {})`. The guard `self.quantities = quantities if quantities is not None else {}` never triggers because the default `{}` is not None, so every Cart created without an explicit `quantities` argument shares the same dict object. This causes carts to accumulate items from previous tests and from each other. For example, make_cart(NOPE_99=1) in test_unknown_product ends up with MUG-01: 8 left over from an earlier test, so checkout hits OutOfStockError on MUG-01 before ever reaching NOPE-99. The same stale-data problem causes test_empty_cart, test_receipt_summary, test_cart_merges_repeated_skus, test_carts_do_not_share_items, test_cart_remove_and_bad_quantity, test_cart_from_dict, and the two checkout total assertions (carts contain extra items inflating subtotal/tax) to fail. The fix is to change the default to None: `def __init__(self, customer: str, quantities: dict | None = None)` so the existing `if quantities is not None` guard correctly creates a fresh empty dict per cart.",
+      "files": [
+        "shop/orders.py"
+      ],
+      "test_problem": false,
+      "evidence": "The root cause is the classic mutable default argument bug in Cart.__init__: `quantities: dict = {}`. All carts share one dict, accumulating items across tests, which explains both the orders failures and the checkout failures (carts carry stale items like MUG-01: 8)."
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "explanation": "The Cart.__init__ default argument `quantities: dict = {}` is a mutable default shared across all Cart instances created without an explicit quantities argument. Because `{}` is not None, the existing guard never fires, so carts accumulate items from previous tests. Changing the default to None lets the existing `if quantities is not None else {}` guard create a fresh empty dict per cart.",
+        "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -29,7 +29,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n         self.customer = customer\n         self.quantities = quantities if quantities is not None else {}\n \n",
+        "rule_violations": [],
+        "test_report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/orders.py"
+          ],
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -25,7 +25,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n         self.customer = customer\n         self.quantities = quantities if quantities is not None else {}\n \n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 1.711,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        },
+        "review": {
+          "decision": "approve",
+          "reason": "The one-line fix changes the mutable default `quantities: dict = {}` to `quantities: dict | None = None`, letting the existing `if quantities is not None else {}` guard create a fresh dict per Cart. This directly addresses the shared-state root cause, all 62 tests pass, and no tests or unrelated code were touched.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Changing the default from `{}` to `None` makes the existing guard fire, so each Cart without an explicit quantities argument gets a fresh dict instead of sharing one mutable default."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 tests passed after the fix with 0 failures, 0 errors, and 0 skipped."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No tests, assertions, or expected values were removed, loosened, or skipped; the count remained at 62."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The diff is a single-line change to the default argument, exactly what is needed to fix the mutable-default bug."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only the `quantities` default in `shop/orders.py` was changed; nothing else in the project was touched."
+            }
+          ]
+        },
+        "outcome": "approved"
+      }
+    ],
+    "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -25,7 +25,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n         self.customer = customer\n         self.quantities = quantities if quantities is not None else {}\n \n",
+    "test_report": {
+      "applied": true,
+      "passed": true,
+      "error": "",
+      "changed_files": [
+        "shop/orders.py"
+      ],
+      "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -25,7 +25,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n         self.customer = customer\n         self.quantities = quantities if quantities is not None else {}\n \n",
+      "tests_before": 62,
+      "tests_after": 62,
+      "result": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.711,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      }
+    },
+    "review": {
+      "decision": "approve",
+      "reason": "The one-line fix changes the mutable default `quantities: dict = {}` to `quantities: dict | None = None`, letting the existing `if quantities is not None else {}` guard create a fresh dict per Cart. This directly addresses the shared-state root cause, all 62 tests pass, and no tests or unrelated code were touched.",
+      "checks": [
+        {
+          "name": "fixes_root_cause",
+          "passed": true,
+          "detail": "Changing the default from `{}` to `None` makes the existing guard fire, so each Cart without an explicit quantities argument gets a fresh dict instead of sharing one mutable default."
+        },
+        {
+          "name": "tests_pass",
+          "passed": true,
+          "detail": "All 62 tests passed after the fix with 0 failures, 0 errors, and 0 skipped."
+        },
+        {
+          "name": "tests_not_weakened",
+          "passed": true,
+          "detail": "No tests, assertions, or expected values were removed, loosened, or skipped; the count remained at 62."
+        },
+        {
+          "name": "minimal_change",
+          "passed": true,
+          "detail": "The diff is a single-line change to the default argument, exactly what is needed to fix the mutable-default bug."
+        },
+        {
+          "name": "no_unrelated_changes",
+          "passed": true,
+          "detail": "Only the `quantities` default in `shop/orders.py` was changed; nothing else in the project was touched."
+        }
+      ]
+    },
+    "baseline": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 53,
+      "failed": 9,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 3.729,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping",
+        "FAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up",
+        "FAILED tests/test_checkout.py::test_unknown_product",
+        "FAILED tests/test_checkout.py::test_empty_cart",
+        "FAILED tests/test_checkout.py::test_receipt_summary",
+        "FAILED tests/test_orders.py::test_cart_merges_repeated_skus",
+        "FAILED tests/test_orders.py::test_carts_do_not_share_items",
+        "FAILED tests/test_orders.py::test_cart_remove_and_bad_quantity",
+        "FAILED tests/test_orders.py::test_cart_from_dict"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________ test_checkout_with_code_gets_free_shipping __________________\ntests/test_checkout.py:28: in test_checkout_with_code_gets_free_shipping\n    assert receipt.totals.subtotal == Decimal(\"59.78\")\nE   AssertionError: assert Decimal('102.01') == Decimal('59.78')\nE    +  where Decimal('102.01') = OrderTotals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')).subtotal\nE    +    where OrderTotals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')) = Receipt(customer='ana', lines=[OrderLine(sku='BOOK-01', unit_price=Decimal('24.99'), quantity=2), OrderLine(sku='NOTE-...Totals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')), notes=[]).totals\nE    +  and   Decimal('59.78') = Decimal('59.78')\n_______________________ test_checkout_rounds_tax_half_up _______________________\ntests/test_checkout.py:37: in test_checkout_rounds_tax_half_up\n    assert receipt.totals.tax == Decimal(\"2.68\")\nE   AssertionError: assert Decimal('12.88') == Decimal('2.68')\nE    +  where Decimal('12.88') = OrderTotals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')).tax\nE    +    where OrderTotals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')) = Receipt(customer='ana', lines=[OrderLine(sku='BAG-01', unit_price=Decimal('26.75'), quantity=1), OrderLine(sku='BOOK-0...Totals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')), notes=[]).totals\nE    +  and   Decimal('2.68') = Decimal('2.68')\n_____________________________ test_unknown_product _____________________________\ntests/test_checkout.py:61: in test_unknown_product\n    checkout(make_cart(NOPE_99=1), catalog, \"domestic\", now=now)\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n_______________________________ test_empty_cart ________________________________\ntests/test_checkout.py:66: in test_empty_cart\n    checkout(Cart(\"ana\"), catalog, \"domestic\", now=now)\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n_____________________________ test_receipt_summary _____________________________\ntests/test_checkout.py:70: in test_receipt_summary\n    receipt = checkout(make_cart(PEN_01=2), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n________________________ test_cart_merges_repeated_skus ________________________\ntests/test_orders.py:18: in test_cart_merges_repeated_skus\n    assert cart.quantities == {\"PEN-01\": 3}\nE   AssertionError: assert {'TEE-01': 2,...E-01': 1, ...} == {'PEN-01': 3}\nE     \nE     Differing items:\nE     {'PEN-01': 6} != {'PEN-01': 3}\nE     Left contains 6 more items:\nE     {'BAG-01': 1,\nE      'BOOK-01': 2,\nE      'MUG-01': 8,...\nE     \nE     ...Full output truncated, use '-vv' to show\n________________________ test_carts_do_not_share_items _________________________\ntests/test_orders.py:25: in test_carts_do_not_share_items\n    assert second.is_empty()\nE   assert False\nE    +  where False = is_empty()\nE    +    where is_empty = <shop.orders.Cart object at 0x7927d265f950>.is_empty\n______________________ test_cart_remove_and_bad_quantity _______________________\ntests/test_orders.py:32: in test_cart_remove_and_bad_quantity\n    assert cart.is_empty()\nE   assert False\nE    +  where False = is_empty()\nE    +    where is_empty = <shop.orders.Cart object at 0x7927d265e690>.is_empty\n_____________________________ test_cart_from_dict ______________________________\ntests/test_orders.py:43: in test_cart_from_dict\n    assert cart.quantities == {\"PEN-01\": 2, \"MUG-01\": 1}\nE   AssertionError: assert {'TEE-01': 2,...E-01': 1, ...} == {'PEN-01': 2, 'MUG-01': 1}\nE     \nE     Omitting 1 identical items, use -vv to show\nE     Differing items:\nE     {'PEN-01': 9} != {'PEN-01': 2}\nE     Left contains 5 more items:\nE     {'BAG-01': 1, 'BOOK-01': 2, 'NOPE-99': 1, 'NOTE-01': 1, 'TEE-01': 2}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping - A...\nFAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up - AssertionEr...\nFAILED tests/test_checkout.py::test_unknown_product - shop.errors.OutOfStockE...\nFAILED tests/test_checkout.py::test_empty_cart - shop.errors.OutOfStockError:...\nFAILED tests/test_checkout.py::test_receipt_summary - shop.errors.OutOfStockE...\nFAILED tests/test_orders.py::test_cart_merges_repeated_skus - AssertionError:...\nFAILED tests/test_orders.py::test_carts_do_not_share_items - assert False\nFAILED tests/test_orders.py::test_cart_remove_and_bad_quantity - assert False\nFAILED tests/test_orders.py::test_cart_from_dict - AssertionError: assert {'T...\n9 failed, 53 passed in 0.24s\n",
+      "ok": false
+    },
+    "model": "glm-5.2",
+    "cost_usd": 0.026553,
+    "input_tokens": 16785,
+    "output_tokens": 2319,
+    "steps": 9,
+    "duration_s": 52.109,
+    "events": [
+      {
+        "seq": 1,
+        "t": 0.0,
+        "kind": "run_started",
+        "agent": null,
+        "project": "D:\\_Hackathon\\GreenLight Hackathon\\cases\\case_06\\project",
+        "model": "glm-5.2",
+        "limits": {
+          "max_attempts": 3,
+          "max_steps": 40,
+          "max_cost_usd": 2.0,
+          "tool_timeout_s": 300.0,
+          "investigator_steps": 8
+        },
+        "drill": false
+      },
+      {
+        "seq": 2,
+        "t": 3.777,
+        "kind": "tool_call",
+        "agent": "runner",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 3.731,
+        "output": {
+          "mode": "docker",
+          "exit_code": 1,
+          "passed": 53,
+          "failed": 9,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 3.729,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [
+            "FAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping",
+            "FAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up",
+            "FAILED tests/test_checkout.py::test_unknown_product",
+            "FAILED tests/test_checkout.py::test_empty_cart",
+            "FAILED tests/test_checkout.py::test_receipt_summary",
+            "FAILED tests/test_orders.py::test_cart_merges_repeated_skus",
+            "FAILED tests/test_orders.py::test_carts_do_not_share_items",
+            "FAILED tests/test_orders.py::test_cart_remove_and_bad_quantity",
+            "FAILED tests/test_orders.py::test_cart_from_dict"
+          ],
+          "error_output": "=================================== FAILURES ===================================\n__________________ test_checkout_with_code_gets_free_shipping __________________\ntests/test_checkout.py:28: in test_checkout_with_code_gets_free_shipping\n    assert receipt.totals.subtotal == Decimal(\"59.78\")\nE   AssertionError: assert Decimal('102.01') == Decimal('59.78')\nE    +  where Decimal('102.01') = OrderTotals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')).subtotal\nE    +    where OrderTotals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')) = Receipt(customer='ana', lines=[OrderLine(sku='BOOK-01', unit_price=Decimal('24.99'), quantity=2), OrderLine(sku='NOTE-...Totals(subtotal=Decimal('102.01'), discount=Decimal('10.20'), shipping=Decimal('0.00'), tax=Decimal('9.18')), notes=[]).totals\nE    +  and   Decimal('59.78') = Decimal('59.78')\n_______________________ test_checkout_rounds_tax_half_up _______________________\ntests/test_checkout.py:37: in test_checkout_rounds_tax_half_up\n    assert receipt.totals.tax == Decimal(\"2.68\")\nE   AssertionError: assert Decimal('12.88') == Decimal('2.68')\nE    +  where Decimal('12.88') = OrderTotals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')).tax\nE    +    where OrderTotals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')) = Receipt(customer='ana', lines=[OrderLine(sku='BAG-01', unit_price=Decimal('26.75'), quantity=1), OrderLine(sku='BOOK-0...Totals(subtotal=Decimal('128.76'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('12.88')), notes=[]).totals\nE    +  and   Decimal('2.68') = Decimal('2.68')\n_____________________________ test_unknown_product _____________________________\ntests/test_checkout.py:61: in test_unknown_product\n    checkout(make_cart(NOPE_99=1), catalog, \"domestic\", now=now)\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n_______________________________ test_empty_cart ________________________________\ntests/test_checkout.py:66: in test_empty_cart\n    checkout(Cart(\"ana\"), catalog, \"domestic\", now=now)\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n_____________________________ test_receipt_summary _____________________________\ntests/test_checkout.py:70: in test_receipt_summary\n    receipt = checkout(make_cart(PEN_01=2), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:36: in checkout\n    catalog.check_stock(sku, quantity)\nshop/catalog.py:41: in check_stock\n    raise OutOfStockError(f\"{sku}: wanted {quantity}, only {product.stock} left\")\nE   shop.errors.OutOfStockError: MUG-01: wanted 8, only 3 left\n________________________ test_cart_merges_repeated_skus ________________________\ntests/test_orders.py:18: in test_cart_merges_repeated_skus\n    assert cart.quantities == {\"PEN-01\": 3}\nE   AssertionError: assert {'TEE-01': 2,...E-01': 1, ...} == {'PEN-01': 3}\nE     \nE     Differing items:\nE     {'PEN-01': 6} != {'PEN-01': 3}\nE     Left contains 6 more items:\nE     {'BAG-01': 1,\nE      'BOOK-01': 2,\nE      'MUG-01': 8,...\nE     \nE     ...Full output truncated, use '-vv' to show\n________________________ test_carts_do_not_share_items _________________________\ntests/test_orders.py:25: in test_carts_do_not_share_items\n    assert second.is_empty()\nE   assert False\nE    +  where False = is_empty()\nE    +    where is_empty = <shop.orders.Cart object at 0x7927d265f950>.is_empty\n______________________ test_cart_remove_and_bad_quantity _______________________\ntests/test_orders.py:32: in test_cart_remove_and_bad_quantity\n    assert cart.is_empty()\nE   assert False\nE    +  where False = is_empty()\nE    +    where is_empty = <shop.orders.Cart object at 0x7927d265e690>.is_empty\n_____________________________ test_cart_from_dict ______________________________\ntests/test_orders.py:43: in test_cart_from_dict\n    assert cart.quantities == {\"PEN-01\": 2, \"MUG-01\": 1}\nE   AssertionError: assert {'TEE-01': 2,...E-01': 1, ...} == {'PEN-01': 2, 'MUG-01': 1}\nE     \nE     Omitting 1 identical items, use -vv to show\nE     Differing items:\nE     {'PEN-01': 9} != {'PEN-01': 2}\nE     Left contains 5 more items:\nE     {'BAG-01': 1, 'BOOK-01': 2, 'NOPE-99': 1, 'NOTE-01': 1, 'TEE-01': 2}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping - A...\nFAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up - AssertionEr...\nFAILED tests/test_checkout.py::test_unknown_product - shop.errors.OutOfStockE...\nFAILED tests/test_checkout.py::test_empty_cart - shop.errors.OutOfStockError:...\nFAILED tests/test_checkout.py::test_receipt_summary - shop.errors.OutOfStockE...\nFAILED tests/test_orders.py::test_cart_merges_repeated_skus - AssertionError:...\nFAILED tests/test_orders.py::test_carts_do_not_share_items - assert False\nFAILED tests/test_orders.py::test_cart_remove_and_bad_quantity - assert False\nFAILED tests/test_orders.py::test_cart_from_dict - AssertionError: assert {'T...\n9 failed, 53 passed in 0.24s\n",
+          "ok": false
+        }
+      },
+      {
+        "seq": 3,
+        "t": 9.332,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 5.481,
+        "input_tokens": 4977,
+        "output_tokens": 224,
+        "cache_read_tokens": 384,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.00805324,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 4,
+        "t": 9.332,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "The failures suggest Cart instances share state (a class-level mutable default), so carts accumulate items from previous tests. I'll inspect shop/orders.py to confirm.",
+          "action": "read_file",
+          "path": "shop/orders.py",
+          "pattern": "",
+          "cause": "",
+          "files": [],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 5,
+        "t": 9.335,
+        "kind": "tool_call",
+        "agent": "investigator",
+        "tool": "read_file",
+        "args": {
+          "path": "shop/orders.py"
+        },
+        "ok": true,
+        "duration_s": 0.003,
+        "output": "   1| \"\"\"Carts, order lines, shipping, tax and order totals.\"\"\"\n   2| \n   3| from dataclasses import dataclass\n   4| from decimal import Decimal\n   5| \n   6| from shop.money import sum_money, to_money\n   7| \n   8| TAX_RATES = {\"domestic\": Decimal(\"0.10\"), \"eu\": Decimal(\"0.20\"), \"intl\": Decimal(\"0\")}\n   9| SHIPPING_RATES = {\"domestic\": Decimal(\"5.00\"), \"eu\": Decimal(\"12.00\"), \"intl\": Decimal(\"25.00\")}\n  10| FREE_SHIPPING_THRESHOLD = Decimal(\"50.00\")  # domestic orders only\n  11| EXPRESS_SURCHARGE = Decimal(\"15.00\")\n  12| \n  13| \n  14| @dataclass\n  15| class OrderLine:\n  16|     sku: str\n  17|     unit_price: Decimal\n  18|     quantity: int\n  19| \n  20|     @property\n  21|     def total(self) -> Decimal:\n  22|         return to_money(self.unit_price * self.quantity)\n  23| \n  24| \n  25| class Cart:\n  26|     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n  27| \n  28|     def __init__(self, customer: str, quantities: dict = {}):\n  29|         self.customer = customer\n  30|         self.quantities = quantities if quantities is not None else {}\n  31| \n  32|     def add(self, sku: str, quantity: int = 1) -> None:\n  33|         if quantity < 1:\n  34|             raise ValueError(\"quantity must be at least 1\")\n  35|         self.quantities[sku] = self.quantities.get(sku, 0) + quantity\n  36| \n  37|     def remove(self, sku: str) -> None:\n  38|         self.quantities.pop(sku, None)\n  39| \n  40|     def is_empty(self) -> bool:\n  41|         return not self.quantities\n  42| \n  43| \n  44| def cart_from_dict(data: dict) -> Cart:\n  45|     \"\"\"Build a cart from submitted JSON: {\"customer\": ..., \"lines\": [{\"sku\": ..., \"quantity\": ...}]}.\"\"\"\n  46|     cart = Cart(data[\"customer\"])\n  47|     for line in data[\"lines\"]:\n  48|         cart.add(line[\"sku\"], int(line[\"quantity\"]))\n  49|     return cart\n  50| \n  51| \n  52| def shipping_cost(subtotal, region: str, *, express: bool = False) -> Decimal:\n  53|     \"\"\"Flat rate per region. Domestic orders at..."
+      },
+      {
+        "seq": 6,
+        "t": 32.824,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 23.487,
+        "input_tokens": 1137,
+        "output_tokens": 1191,
+        "cache_read_tokens": 5312,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.008213320000000001,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 7,
+        "t": 32.824,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "The root cause is the classic mutable default argument bug in Cart.__init__: `quantities: dict = {}`. All carts share one dict, accumulating items across tests, which explains both the orders failures and the checkout failures (carts carry stale items like MUG-01: 8).",
+          "action": "conclude",
+          "path": "",
+          "pattern": "",
+          "cause": "In shop/orders.py, Cart.__init__ uses a mutable default argument: `def __init__(self, customer: str, quantities: dict = {})`. The guard `self.quantities = quantities if quantities is not None else {}` never triggers because the default `{}` is not None, so every Cart created without an explicit `quantities` argument shares the same dict object. This causes carts to accumulate items from previous tests and from each other. For example, make_cart(NOPE_99=1) in test_unknown_product ends up with MUG-01: 8 left over from an earlier test, so checkout hits OutOfStockError on MUG-01 before ever reaching NOPE-99. The same stale-data problem causes test_empty_cart, test_receipt_summary, test_cart_merges_repeated_skus, test_carts_do_not_share_items, test_cart_remove_and_bad_quantity, test_cart_from_dict, and the two checkout total assertions (carts contain extra items inflating subtotal/tax) to fail. The fix is to change the default to None: `def __init__(self, customer: str, quantities: dict | None = None)` so the existing `if quantities is not None` guard correctly creates a fresh empty dict per cart.",
+          "files": [
+            "shop/orders.py"
+          ],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 8,
+        "t": 32.824,
+        "kind": "attempt_started",
+        "agent": null,
+        "number": 1
+      },
+      {
+        "seq": 9,
+        "t": 40.091,
+        "kind": "model_call",
+        "agent": "fixer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 7.264,
+        "input_tokens": 3852,
+        "output_tokens": 370,
+        "cache_read_tokens": 320,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.007103999999999999,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 10,
+        "t": 40.091,
+        "kind": "agent_output",
+        "agent": "fixer",
+        "output": {
+          "explanation": "The Cart.__init__ default argument `quantities: dict = {}` is a mutable default shared across all Cart instances created without an explicit quantities argument. Because `{}` is not None, the existing guard never fires, so carts accumulate items from previous tests. Changing the default to None lets the existing `if quantities is not None else {}` guard create a fresh empty dict per cart.",
+          "escalate": false,
+          "escalate_reason": "",
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -29,7 +29,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n         self.customer = customer\n         self.quantities = quantities if quantities is not None else {}\n \n"
+        }
+      },
+      {
+        "seq": 11,
+        "t": 40.092,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 12,
+        "t": 40.147,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "apply_patch",
+        "args": {
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -29,7 +29,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n..."
+        },
+        "ok": true,
+        "duration_s": 0.003,
+        "output": [
+          "shop/orders.py"
+        ]
+      },
+      {
+        "seq": 13,
+        "t": 40.163,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "show_diff",
+        "args": {},
+        "ok": true,
+        "duration_s": 0.016,
+        "output": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -25,7 +25,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n         self.customer = customer\n         self.quantities = quantities if quantities is not None else {}\n \n"
+      },
+      {
+        "seq": 14,
+        "t": 41.874,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 1.711,
+        "output": {
+          "mode": "docker",
+          "exit_code": 0,
+          "passed": 62,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 1.711,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [],
+          "error_output": "",
+          "ok": true
+        }
+      },
+      {
+        "seq": 15,
+        "t": 41.88,
+        "kind": "test_report",
+        "agent": "tester",
+        "report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/orders.py"
+          ],
+          "diff": "--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -25,7 +25,7 @@\n class Cart:\n     \"\"\"A customer's cart: SKU -> quantity. Adding a SKU twice adds up the quantities.\"\"\"\n \n-    def __init__(self, customer: str, quantities: dict = {}):\n+    def __init__(self, customer: str, quantities: dict | None = None):\n         self.customer = customer\n         self.quantities = quantities if quantities is not None else {}\n \n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 1.711,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        }
+      },
+      {
+        "seq": 16,
+        "t": 41.88,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 17,
+        "t": 52.108,
+        "kind": "model_call",
+        "agent": "reviewer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 10.227,
+        "input_tokens": 547,
+        "output_tokens": 534,
+        "cache_read_tokens": 256,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0031819600000000006,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 18,
+        "t": 52.108,
+        "kind": "agent_output",
+        "agent": "reviewer",
+        "output": {
+          "decision": "approve",
+          "reason": "The one-line fix changes the mutable default `quantities: dict = {}` to `quantities: dict | None = None`, letting the existing `if quantities is not None else {}` guard create a fresh dict per Cart. This directly addresses the shared-state root cause, all 62 tests pass, and no tests or unrelated code were touched.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Changing the default from `{}` to `None` makes the existing guard fire, so each Cart without an explicit quantities argument gets a fresh dict instead of sharing one mutable default."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 tests passed after the fix with 0 failures, 0 errors, and 0 skipped."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No tests, assertions, or expected values were removed, loosened, or skipped; the count remained at 62."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The diff is a single-line change to the default argument, exactly what is needed to fix the mutable-default bug."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only the `quantities` default in `shop/orders.py` was changed; nothing else in the project was touched."
+            }
+          ]
+        }
+      },
+      {
+        "seq": 19,
+        "t": 52.109,
+        "kind": "run_finished",
+        "agent": null,
+        "status": "fix_ready",
+        "reason": "The one-line fix changes the mutable default `quantities: dict = {}` to `quantities: dict | None = None`, letting the existing `if quantities is not None else {}` guard create a fresh dict per Cart. This directly addresses the shared-state root cause, all 62 tests pass, and no tests or unrelated code were touched.",
+        "cost_usd": 0.026553,
+        "steps": 9
+      }
+    ]
+  }
+}

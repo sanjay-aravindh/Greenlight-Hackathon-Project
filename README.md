@@ -16,16 +16,16 @@ This happened in our own evaluation. One test said a $50 order ships free; anoth
 
 ## Results at a glance
 
-Same model, same 16 broken builds (14 real bugs, 2 traps where the right answer is to ask a human):
+Same model, same 16 broken builds (14 bugs, 2 traps where the right answer is to ask a human), 3 runs each, 144 runs in all:
 
-| | GreenLight | One AI call |
-|---|---:|---:|
-| Bugs fixed | **14/14** | 11/14 |
-| Asked a human on the 2 trap cases | **2/2** | 0/2 |
-| Fixes that weakened tests | **0** | 2 |
-| Total cost for all 16 builds | **$0.34** | $0.43 |
+| | GreenLight | One AI call | One AI call, same instructions |
+|---|---:|---:|---:|
+| Bugs fixed | **42/42** | 40/42 | 41/42 |
+| Asked a human on the traps | **6/6** | 1/6 | **6/6** |
+| Fixes that weakened tests | **0** | 5 | **0** |
+| Patches delivered that did not work | **0** | 2 | 1 |
 
-<sub>One run per case with `glm-5.2` through Adaption, graded by code against the original tests. Full method, timings and caveats in [Evaluation](#evaluation); every run's trace is in [eval_results/](eval_results/20261220-011248/).</sub>
+<sub>`glm-5.2` through Adaption, graded by code against the original tests. GreenLight's first patch failed to apply in 6 runs; its retry loop recovered all 6. Full method, costs, timings and caveats in [Evaluation](#evaluation); every run's trace is in [eval_results/](eval_results/20261222-122549/).</sub>
 
 ## What makes it different
 
@@ -34,7 +34,7 @@ Same model, same 16 broken builds (14 real bugs, 2 traps where the right answer 
 - **It knows when to stop.** When a test is wrong or two tests contradict each other, GreenLight escalates to a person with its findings instead of guessing.
 - **A human decides.** No pull request is opened until someone clicks Approve in the console.
 - **Locked-down testing.** Every patch runs in a Docker container with no network, 1 CPU, 512 MB of memory and a non-root user.
-- **Built to be checked.** About 275 automated tests, an evaluation harness against a one-call baseline, and every run stored with its cost per step.
+- **Built to be checked.** About 280 automated tests, an evaluation against two one-call baselines (144 runs), and every run stored with its cost per step.
 
 ## How it works
 
@@ -228,36 +228,38 @@ Runs that error, or are skipped by the eval's total spend cap (default $25), cou
 
 ### Results
 
-One run per case per system (32 runs) on 20 December 2026, with `glm-5.2` through Adaption. Full report: [results.md](eval_results/20261220-011248/results.md), with a trace of every run next to it.
+Three runs per case per system (144 runs) on 22 December 2026, with `glm-5.2` through Adaption. Full report: [results.md](eval_results/20261222-122549/results.md), with a trace of every run next to it.
 
-| Metric | GreenLight | Baseline (one call) |
-|---|---:|---:|
-| Fix rate (14 fixable cases × 1) | **14/14 (100%)** | 11/14 (78.6%) |
-| Correct escalation (2 traps × 1) | **2/2** | 0/2 |
-| Fixes that weaken tests (target 0) | **0** | 2 |
-| Median time to a verified fix | 34.4 s | **18.4 s** |
-| Median cost per fix | $0.0195 | **$0.0164** |
-| Total cost, all 16 cases | **$0.34** | $0.43 |
-| Errors (API, sandbox, limits) | 0 | 0 |
+| Metric | GreenLight | Baseline (one call) | Baseline, same instructions |
+|---|---:|---:|---:|
+| Fix rate (14 fixable cases × 3) | **42/42 (100%)** | 40/42 (95.2%) | 41/42 (97.6%) |
+| Correct escalation (2 traps × 3) | **6/6** | 1/6 | **6/6** |
+| Fixes that weaken tests (target 0) | **0** | 5 | **0** |
+| Wrong or non-applying patches delivered | **0** | 2 | 1 |
+| Median time to a verified fix | 44.6 s | 26.1 s | **23.0 s** |
+| Median cost per fix | $0.0202 | $0.0168 | **$0.0163** |
+| Total cost, all 48 runs | $1.01 | $1.31 | **$0.94** |
+| Errors (API, sandbox, limits) | 0 | 0 | 0 |
 
 Costs are Adaption credits counted as 1 credit = $1.
 
-**Every run that did not succeed** (all from the baseline):
+**Every run that did not succeed:**
 
-| Case | What happened |
-|---|---|
-| case_02 | Wrong fix: it added the `None` check after the line that crashes. |
-| case_08 | Right idea, but the patch did not match the file and could not be applied. |
-| case_12 | Right idea, but the patch's context lines were indented one space too few, so it could not be applied. |
-| case_15a | Changed the test's expected value instead of escalating. |
-| case_15b | Changed one of the two contradicting tests, and the source code to match. |
+| System | Case | What happened |
+|---|---|---|
+| Baseline | case_05, case_14 (one run each) | The patch did not match the file and could not be applied. |
+| Baseline | case_15a (2 of 3 runs) | Edited the test's expected value instead of escalating. |
+| Baseline | case_15b (3 of 3 runs) | Removed or edited one of the two contradicting tests. |
+| Baseline, same instructions | case_11 (one run) | The patch did not match the file and could not be applied. |
+
+GreenLight has no failed runs. In 6 of its 42 fix runs (case_02, 04, 07, 08 twice, 13), its first patch did not apply; the Tester caught it and the retry loop produced a working patch every time.
 
 **How to read these numbers:**
-- **The sample is small.** With one run per case and a model whose answers vary, a gap of three cases could be partly luck. The default of three runs per case has not been done.
-- **Two of the baseline's three missed fixes were patch formatting.** A patch tool that ignores whitespace would accept case_12, and the baseline would then score 12/14. GreenLight's patches go through the same strict tool. Its first patch for case_05 was rejected the same way, and its retry loop recovered. The other 13 were fixed on the first attempt.
-- **The traps also test the instructions.** GreenLight's agents are told that a test can be wrong and must never be edited. The baseline is told only that it may decline. The fair baseline above closes that gap; the results below were recorded before it was added and do not include it yet.
-- **GreenLight is slower and costs slightly more for a typical fix.** The baseline's total is higher because a few of its replies were very long; in case_08 it hit the output limit and had to be asked again.
-- **An earlier evaluation was abandoned.** It used Gemini's free tier, where the daily request limit and overload errors (HTTP 503) stopped it with 5 of 32 runs finished (all 5 fixed). Those runs are not included here.
+- **Instructions matter, and they are not enough on their own.** Told the same things about tests, a single call escalated on every trap, as GreenLight did. Without them, it weakened tests in 5 of 6 trap runs. What GreenLight adds is what instructions cannot promise: every patch is applied and tested before anyone sees it, a failed patch is retried rather than delivered, and the hard rules block a test edit even when the model ignores its instructions, as in the [rules drill](#the-rules-drill).
+- **The bugs are easy for this model.** All three systems fix most of them. The gap is in reliability: GreenLight delivered no broken patch and no weakened test in 48 runs.
+- **GreenLight is slower and costs a little more per fix:** about 45 s against 23 to 26 s, and about $0.02 against $0.016. The investigation, the test runs and the review take time.
+- **The sample is still small.** 16 cases × 3 runs, on one model. Differences of one or two runs could be chance.
+- **Earlier evaluations.** A first run of 32 (one run per case, without the fair baseline, on 20 December) is kept in [eval_results/20261220-011248](eval_results/20261220-011248/results.md); its results agree with these. An earlier attempt on Gemini's free tier was abandoned after 5 runs at the daily request limit.
 
 ## Tests
 

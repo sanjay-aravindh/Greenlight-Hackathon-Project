@@ -1,0 +1,89 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_13",
+    "bug_type": "off_by_one_date_range",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.65,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 21.594,
+    "cost_usd": 0.015656,
+    "input_tokens": 8219,
+    "output_tokens": 943,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_fair_case_13_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -27,7 +27,7 @@\n def days_in_range(start: date, end: date) -> list[date]:\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n",
+    "explanation": "The `days_in_range` function used `range((end - start).days)`, which omits the final day. For a range from June 1 to June 7 this produces 6 days (June 1\u20136) instead of 7, and for a single day (start == end) it produces an empty list. This also breaks `business_days`, which counts weekdays within that range. The fix is to include the end day by using `range((end - start).days + 1)`.",
+    "model": "glm-5.2",
+    "cost_usd": 0.015656,
+    "input_tokens": 8219,
+    "output_tokens": 943,
+    "duration_s": 21.594,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 19.781,
+        "input_tokens": 8219,
+        "output_tokens": 943,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0156558,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 59,
+      "failed": 3,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.788,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_dates.py::test_days_in_range_includes_both_ends",
+        "FAILED tests/test_dates.py::test_days_in_range_single_day_and_reversed",
+        "FAILED tests/test_dates.py::test_business_days_skips_weekends"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n____________________ test_days_in_range_includes_both_ends _____________________\ntests/test_dates.py:29: in test_days_in_range_includes_both_ends\n    assert len(days) == 7\nE   assert 6 == 7\nE    +  where 6 = len([datetime.date(2025, 6, 1), datetime.date(2025, 6, 2), datetime.date(2025, 6, 3), datetime.date(2025, 6, 4), datetime.date(2025, 6, 5), datetime.date(2025, 6, 6)])\n__________________ test_days_in_range_single_day_and_reversed __________________\ntests/test_dates.py:35: in test_days_in_range_single_day_and_reversed\n    assert days_in_range(date(2025, 6, 1), date(2025, 6, 1)) == [date(2025, 6, 1)]\nE   assert [] == [datetime.date(2025, 6, 1)]\nE     \nE     Right contains one more item: datetime.date(2025, 6, 1)\nE     Use -v to get more diff\n______________________ test_business_days_skips_weekends _______________________\ntests/test_dates.py:41: in test_business_days_skips_weekends\n    assert business_days(date(2025, 6, 2), date(2025, 6, 6)) == 5\nE   assert 4 == 5\nE    +  where 4 = business_days(datetime.date(2025, 6, 2), datetime.date(2025, 6, 6))\nE    +    where datetime.date(2025, 6, 2) = date(2025, 6, 2)\nE    +    and   datetime.date(2025, 6, 6) = date(2025, 6, 6)\n=========================== short test summary info ============================\nFAILED tests/test_dates.py::test_days_in_range_includes_both_ends - assert 6 ...\nFAILED tests/test_dates.py::test_days_in_range_single_day_and_reversed - asse...\nFAILED tests/test_dates.py::test_business_days_skips_weekends - assert 4 == 5\n3 failed, 59 passed in 0.14s\n",
+      "ok": false
+    }
+  }
+}

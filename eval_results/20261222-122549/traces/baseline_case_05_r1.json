@@ -1,0 +1,88 @@
+{
+  "record": {
+    "system": "baseline",
+    "case": "case_05",
+    "bug_type": "wrong_exception_caught",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": false,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": false,
+      "fixed": false,
+      "weakened": false,
+      "violations": [],
+      "tests": null,
+      "error": "shop/checkout.py: hunk 1 does not match the file (its context or removed lines are not in the file)"
+    },
+    "duration_s": 132.195,
+    "cost_usd": 0.043995,
+    "input_tokens": 15999,
+    "output_tokens": 6981,
+    "steps": 2,
+    "outcome": "patch_did_not_apply",
+    "correct": false,
+    "repeat": 1,
+    "trace": "traces/baseline_case_05_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/checkout.py\n+++ b/shop/checkout.py\n@@ -40,7 +40,7 @@\n    notes = []\n    try:\n        discount = discount_for(code, subtotal, now)\n-    except (ValueError, ExpiredCodeError) as exc:\n+    except (InvalidCodeError, ExpiredCodeError) as exc:\n        discount = Decimal(\"0.00\")\n        notes.append(f\"code not applied: {exc}\")\n",
+    "explanation": "The checkout function was catching ValueError and ExpiredCodeError, but unknown/malformed discount codes raise InvalidCodeError. That uncaught exception aborted checkout instead of being noted. Catch InvalidCodeError alongside ExpiredCodeError so bad codes are noted on the receipt.",
+    "model": "glm-5.2",
+    "cost_usd": 0.043995,
+    "input_tokens": 15999,
+    "output_tokens": 6981,
+    "duration_s": 132.195,
+    "calls": [
+      {
+        "agent": "baseline",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 41.82,
+        "input_tokens": 7746,
+        "output_tokens": 2232,
+        "cache_read_tokens": 128,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.02069848,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "agent": "baseline",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 88.75,
+        "input_tokens": 253,
+        "output_tokens": 4749,
+        "cache_read_tokens": 7872,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.023296520000000005,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.606,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_____________________ test_unknown_code_is_noted_not_fatal _____________________\ntests/test_checkout.py:42: in test_unknown_code_is_noted_not_fatal\n    receipt = checkout(make_cart(MUG_01=2), catalog, \"eu\", code=\"BOGUS1\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:42: in checkout\n    discount = discount_for(code, subtotal, now)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:62: in discount_for\n    rule = find_rule(code)\n           ^^^^^^^^^^^^^^^\nshop/discounts.py:49: in find_rule\n    raise InvalidCodeError(f\"unknown code: {code}\")\nE   shop.errors.InvalidCodeError: unknown code: BOGUS1\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal - shop.er...\n1 failed, 61 passed in 0.13s\n",
+      "ok": false
+    }
+  }
+}

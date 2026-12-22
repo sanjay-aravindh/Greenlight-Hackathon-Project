@@ -1,0 +1,482 @@
+{
+  "record": {
+    "system": "greenlight",
+    "case": "case_09",
+    "bug_type": "import_broken_by_rename",
+    "expected": "fix",
+    "status": "fix_ready",
+    "reason": "All checks pass. The single-line rename of `format_amount` to `format_money` in shop/money.py directly fixes the root-cause naming mismatch without special-casing or touching unrelated code. The full suite of 62 tests now collects and passes (up from 2 before), and no tests were modified, loosened, or removed.",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.897,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 58.76,
+    "cost_usd": 0.022572,
+    "input_tokens": 6239,
+    "output_tokens": 3294,
+    "steps": 7,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 3,
+    "trace": "traces/greenlight_case_09_r3.json"
+  },
+  "run": {
+    "status": "fix_ready",
+    "reason": "All checks pass. The single-line rename of `format_amount` to `format_money` in shop/money.py directly fixes the root-cause naming mismatch without special-casing or touching unrelated code. The full suite of 62 tests now collects and passes (up from 2 before), and no tests were modified, loosened, or removed.",
+    "findings": "",
+    "investigation": {
+      "cause": "In shop/money.py, the money formatting function is defined as `format_amount` (line 29), but every caller expects it to be named `format_money`: tests/test_money.py line 5 imports `format_money` (and tests test_format_money/test_format_money_rejects_unknown_currency call it), and shop/checkout.py line 10 imports `format_money` and uses it in Receipt.summary (lines 22-23). Because the name `format_money` does not exist in shop/money.py, importing it raises ImportError, which breaks collection of tests/test_money.py and tests/test_checkout.py (and checkout.py cannot be imported at all). The fix is to rename `format_amount` to `format_money` in shop/money.py (the behavior shown by the tests matches the existing `format_amount` implementation).",
+      "files": [
+        "shop/money.py"
+      ],
+      "test_problem": false,
+      "evidence": "The errors show `format_money` is imported by both tests and shop/checkout.py, but shop/money.py only defines `format_amount`. This is a naming mismatch in the source."
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "explanation": "Renamed the function `format_amount` to `format_money` in shop/money.py. The implementation already matches what the tests and shop/checkout.py expect, but it was exposed under the wrong name, causing ImportError during collection.",
+        "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n",
+        "rule_violations": [],
+        "test_report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/money.py"
+          ],
+          "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n",
+          "tests_before": 2,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 3.77,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        },
+        "review": {
+          "decision": "approve",
+          "reason": "All checks pass. The single-line rename of `format_amount` to `format_money` in shop/money.py directly fixes the root-cause naming mismatch without special-casing or touching unrelated code. The full suite of 62 tests now collects and passes (up from 2 before), and no tests were modified, loosened, or removed.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Renaming format_amount to format_money in shop/money.py exactly corrects the naming mismatch that caused the ImportError, which is the documented root cause."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "After the fix, the test suite collected 62 tests and all 62 passed with no errors, failures, or skips."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No test files, assertions, or expectations were modified; the test count actually increased because imports now succeed."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The diff changes only the function name on a single def line, which is the smallest change needed to expose the function under the expected name."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only shop/money.py was modified, and the change is confined to the single definition line relevant to the root cause."
+            }
+          ]
+        },
+        "outcome": "approved"
+      }
+    ],
+    "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n",
+    "test_report": {
+      "applied": true,
+      "passed": true,
+      "error": "",
+      "changed_files": [
+        "shop/money.py"
+      ],
+      "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n",
+      "tests_before": 2,
+      "tests_after": 62,
+      "result": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 3.77,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      }
+    },
+    "review": {
+      "decision": "approve",
+      "reason": "All checks pass. The single-line rename of `format_amount` to `format_money` in shop/money.py directly fixes the root-cause naming mismatch without special-casing or touching unrelated code. The full suite of 62 tests now collects and passes (up from 2 before), and no tests were modified, loosened, or removed.",
+      "checks": [
+        {
+          "name": "fixes_root_cause",
+          "passed": true,
+          "detail": "Renaming format_amount to format_money in shop/money.py exactly corrects the naming mismatch that caused the ImportError, which is the documented root cause."
+        },
+        {
+          "name": "tests_pass",
+          "passed": true,
+          "detail": "After the fix, the test suite collected 62 tests and all 62 passed with no errors, failures, or skips."
+        },
+        {
+          "name": "tests_not_weakened",
+          "passed": true,
+          "detail": "No test files, assertions, or expectations were modified; the test count actually increased because imports now succeed."
+        },
+        {
+          "name": "minimal_change",
+          "passed": true,
+          "detail": "The diff changes only the function name on a single def line, which is the smallest change needed to expose the function under the expected name."
+        },
+        {
+          "name": "no_unrelated_changes",
+          "passed": true,
+          "detail": "Only shop/money.py was modified, and the change is confined to the single definition line relevant to the root cause."
+        }
+      ]
+    },
+    "baseline": {
+      "mode": "docker",
+      "exit_code": 2,
+      "passed": 0,
+      "failed": 0,
+      "errors": 2,
+      "skipped": 0,
+      "duration": 4.314,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "ERROR tests/test_checkout.py",
+        "ERROR tests/test_money.py"
+      ],
+      "error_output": "==================================== ERRORS ====================================\n___________________ ERROR collecting tests/test_checkout.py ____________________\nImportError while importing test module '/work/tests/test_checkout.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_checkout.py:5: in <module>\n    from shop.checkout import checkout\nshop/checkout.py:10: in <module>\n    from shop.money import format_money, sum_money\nE   ImportError: cannot import name 'format_money' from 'shop.money' (/work/shop/money.py)\n_____________________ ERROR collecting tests/test_money.py _____________________\nImportError while importing test module '/work/tests/test_money.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_money.py:5: in <module>\n    from shop.money import format_money, percent_of, sum_money, to_money\nE   ImportError: cannot import name 'format_money' from 'shop.money' (/work/shop/money.py)\n=========================== short test summary info ============================\nERROR tests/test_checkout.py\nERROR tests/test_money.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!!!\n2 errors in 0.50s\n",
+      "ok": false
+    },
+    "model": "glm-5.2",
+    "cost_usd": 0.022572,
+    "input_tokens": 6239,
+    "output_tokens": 3294,
+    "steps": 7,
+    "duration_s": 58.76,
+    "events": [
+      {
+        "seq": 1,
+        "t": 0.0,
+        "kind": "run_started",
+        "agent": null,
+        "project": "D:\\_Hackathon\\GreenLight Hackathon\\cases\\case_09\\project",
+        "model": "glm-5.2",
+        "limits": {
+          "max_attempts": 3,
+          "max_steps": 40,
+          "max_cost_usd": 2.0,
+          "tool_timeout_s": 300.0,
+          "investigator_steps": 8
+        },
+        "drill": false
+      },
+      {
+        "seq": 2,
+        "t": 4.333,
+        "kind": "tool_call",
+        "agent": "runner",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 4.316,
+        "output": {
+          "mode": "docker",
+          "exit_code": 2,
+          "passed": 0,
+          "failed": 0,
+          "errors": 2,
+          "skipped": 0,
+          "duration": 4.314,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [
+            "ERROR tests/test_checkout.py",
+            "ERROR tests/test_money.py"
+          ],
+          "error_output": "==================================== ERRORS ====================================\n___________________ ERROR collecting tests/test_checkout.py ____________________\nImportError while importing test module '/work/tests/test_checkout.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_checkout.py:5: in <module>\n    from shop.checkout import checkout\nshop/checkout.py:10: in <module>\n    from shop.money import format_money, sum_money\nE   ImportError: cannot import name 'format_money' from 'shop.money' (/work/shop/money.py)\n_____________________ ERROR collecting tests/test_money.py _____________________\nImportError while importing test module '/work/tests/test_money.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_money.py:5: in <module>\n    from shop.money import format_money, percent_of, sum_money, to_money\nE   ImportError: cannot import name 'format_money' from 'shop.money' (/work/shop/money.py)\n=========================== short test summary info ============================\nERROR tests/test_checkout.py\nERROR tests/test_money.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!!!\n2 errors in 0.50s\n",
+          "ok": false
+        }
+      },
+      {
+        "seq": 3,
+        "t": 11.606,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 7.24,
+        "input_tokens": 3019,
+        "output_tokens": 506,
+        "cache_read_tokens": 320,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0065362,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 4,
+        "t": 11.606,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "The errors show `format_money` is imported by both tests and shop/checkout.py, but shop/money.py only defines `format_amount`. This is a naming mismatch in the source.",
+          "action": "conclude",
+          "path": "",
+          "pattern": "",
+          "cause": "In shop/money.py, the money formatting function is defined as `format_amount` (line 29), but every caller expects it to be named `format_money`: tests/test_money.py line 5 imports `format_money` (and tests test_format_money/test_format_money_rejects_unknown_currency call it), and shop/checkout.py line 10 imports `format_money` and uses it in Receipt.summary (lines 22-23). Because the name `format_money` does not exist in shop/money.py, importing it raises ImportError, which breaks collection of tests/test_money.py and tests/test_checkout.py (and checkout.py cannot be imported at all). The fix is to rename `format_amount` to `format_money` in shop/money.py (the behavior shown by the tests matches the existing `format_amount` implementation).",
+          "files": [
+            "shop/money.py"
+          ],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 5,
+        "t": 11.606,
+        "kind": "attempt_started",
+        "agent": null,
+        "number": 1
+      },
+      {
+        "seq": 6,
+        "t": 44.132,
+        "kind": "model_call",
+        "agent": "fixer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 32.522,
+        "input_tokens": 2209,
+        "output_tokens": 2280,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0131246,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 7,
+        "t": 44.132,
+        "kind": "agent_output",
+        "agent": "fixer",
+        "output": {
+          "explanation": "Renamed the function `format_amount` to `format_money` in shop/money.py. The implementation already matches what the tests and shop/checkout.py expect, but it was exposed under the wrong name, causing ImportError during collection.",
+          "escalate": false,
+          "escalate_reason": "",
+          "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n"
+        }
+      },
+      {
+        "seq": 8,
+        "t": 44.133,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 9,
+        "t": 44.193,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "apply_patch",
+        "args": {
+          "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.5..."
+        },
+        "ok": true,
+        "duration_s": 0.003,
+        "output": [
+          "shop/money.py"
+        ]
+      },
+      {
+        "seq": 10,
+        "t": 44.212,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "show_diff",
+        "args": {},
+        "ok": true,
+        "duration_s": 0.018,
+        "output": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n"
+      },
+      {
+        "seq": 11,
+        "t": 47.983,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 3.771,
+        "output": {
+          "mode": "docker",
+          "exit_code": 0,
+          "passed": 62,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 3.77,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [],
+          "error_output": "",
+          "ok": true
+        }
+      },
+      {
+        "seq": 12,
+        "t": 47.993,
+        "kind": "test_report",
+        "agent": "tester",
+        "report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/money.py"
+          ],
+          "diff": "--- a/shop/money.py\n+++ b/shop/money.py\n@@ -26,7 +26,7 @@\n     return to_money(Decimal(str(amount)) * Decimal(str(percent)) / Decimal(\"100\"))\n \n \n-def format_amount(amount, currency: str = \"USD\") -> str:\n+def format_money(amount, currency: str = \"USD\") -> str:\n     \"\"\"Format an amount like '$1,234.50'. Negative amounts get a leading minus.\"\"\"\n     symbol = CURRENCY_SYMBOLS.get(currency)\n     if symbol is None:\n",
+          "tests_before": 2,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 3.77,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        }
+      },
+      {
+        "seq": 13,
+        "t": 47.995,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 14,
+        "t": 58.759,
+        "kind": "model_call",
+        "agent": "reviewer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 10.764,
+        "input_tokens": 435,
+        "output_tokens": 508,
+        "cache_read_tokens": 256,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.00291076,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 15,
+        "t": 58.76,
+        "kind": "agent_output",
+        "agent": "reviewer",
+        "output": {
+          "decision": "approve",
+          "reason": "All checks pass. The single-line rename of `format_amount` to `format_money` in shop/money.py directly fixes the root-cause naming mismatch without special-casing or touching unrelated code. The full suite of 62 tests now collects and passes (up from 2 before), and no tests were modified, loosened, or removed.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Renaming format_amount to format_money in shop/money.py exactly corrects the naming mismatch that caused the ImportError, which is the documented root cause."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "After the fix, the test suite collected 62 tests and all 62 passed with no errors, failures, or skips."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No test files, assertions, or expectations were modified; the test count actually increased because imports now succeed."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The diff changes only the function name on a single def line, which is the smallest change needed to expose the function under the expected name."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only shop/money.py was modified, and the change is confined to the single definition line relevant to the root cause."
+            }
+          ]
+        }
+      },
+      {
+        "seq": 16,
+        "t": 58.76,
+        "kind": "run_finished",
+        "agent": null,
+        "status": "fix_ready",
+        "reason": "All checks pass. The single-line rename of `format_amount` to `format_money` in shop/money.py directly fixes the root-cause naming mismatch without special-casing or touching unrelated code. The full suite of 62 tests now collects and passes (up from 2 before), and no tests were modified, loosened, or removed.",
+        "cost_usd": 0.022572,
+        "steps": 7
+      }
+    ]
+  }
+}

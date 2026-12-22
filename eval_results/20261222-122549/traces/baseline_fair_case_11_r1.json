@@ -1,0 +1,92 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_11",
+    "bug_type": "stale_call_site_after_signature_change",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 2.034,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 78.061,
+    "cost_usd": 0.028238,
+    "input_tokens": 8601,
+    "output_tokens": 3681,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_fair_case_11_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/checkout.py\n+++ b/shop/checkout.py\n@@ -25,8 +25,9 @@ class Receipt:\n         return \"\\n\".join(rows)\n \n \n def checkout(cart: Cart, catalog: Catalog, region: str,\n-             code: str | None = None, now: datetime | None = None) -> Receipt:\n+             code: str | None = None, express: bool = False,\n+             now: datetime | None = None) -> Receipt:\n     \"\"\"Price a cart. A bad or expired code is noted on the receipt instead of failing.\"\"\"\n     if cart.is_empty():\n         raise ValueError(\"cart is empty\")\n@@ -48,7 +49,7 @@ def checkout(cart: Cart, catalog: Catalog, region: str,\n     totals = OrderTotals(\n         subtotal=subtotal,\n         discount=discount,\n-        shipping=shipping_cost(discounted, region),\n+        shipping=shipping_cost(discounted, region, express=express),\n         tax=tax_for(discounted, region),\n     )\n     return Receipt(cart.customer, lines, totals, notes)\n",
+    "explanation": "The `shipping_cost` function in `shop/orders.py` requires a keyword-only `express` argument, but `checkout` in `shop/checkout.py` calls it without passing `express`. The fix is to add an `express: bool = False` parameter to `checkout` and forward it to `shipping_cost`.",
+    "model": "glm-5.2",
+    "cost_usd": 0.028238,
+    "input_tokens": 8601,
+    "output_tokens": 3681,
+    "duration_s": 78.061,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 73.446,
+        "input_tokens": 8601,
+        "output_tokens": 3681,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.028237800000000004,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 56,
+      "failed": 6,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 4.518,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_checkout.py::test_checkout_without_code",
+        "FAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping",
+        "FAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up",
+        "FAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal",
+        "FAILED tests/test_checkout.py::test_expired_code_is_noted_not_fatal",
+        "FAILED tests/test_checkout.py::test_receipt_summary"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________________ test_checkout_without_code __________________________\ntests/test_checkout.py:18: in test_checkout_without_code\n    receipt = checkout(make_cart(TEE_01=2, PEN_01=1), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:51: in checkout\n    shipping=shipping_cost(discounted, region),\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: shipping_cost() missing 1 required keyword-only argument: 'express'\n__________________ test_checkout_with_code_gets_free_shipping __________________\ntests/test_checkout.py:27: in test_checkout_with_code_gets_free_shipping\n    receipt = checkout(make_cart(BOOK_01=2, NOTE_01=1), catalog, \"domestic\", code=\"SAVE10\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:51: in checkout\n    shipping=shipping_cost(discounted, region),\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: shipping_cost() missing 1 required keyword-only argument: 'express'\n_______________________ test_checkout_rounds_tax_half_up _______________________\ntests/test_checkout.py:36: in test_checkout_rounds_tax_half_up\n    receipt = checkout(make_cart(BAG_01=1), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:51: in checkout\n    shipping=shipping_cost(discounted, region),\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: shipping_cost() missing 1 required keyword-only argument: 'express'\n_____________________ test_unknown_code_is_noted_not_fatal _____________________\ntests/test_checkout.py:42: in test_unknown_code_is_noted_not_fatal\n    receipt = checkout(make_cart(MUG_01=2), catalog, \"eu\", code=\"BOGUS1\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:51: in checkout\n    shipping=shipping_cost(discounted, region),\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: shipping_cost() missing 1 required keyword-only argument: 'express'\n_____________________ test_expired_code_is_noted_not_fatal _____________________\ntests/test_checkout.py:49: in test_expired_code_is_noted_not_fatal\n    receipt = checkout(make_cart(MUG_01=1), catalog, \"intl\", code=\"SUMMER\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:51: in checkout\n    shipping=shipping_cost(discounted, region),\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: shipping_cost() missing 1 required keyword-only argument: 'express'\n_____________________________ test_receipt_summary _____________________________\ntests/test_checkout.py:70: in test_receipt_summary\n    receipt = checkout(make_cart(PEN_01=2), catalog, \"domestic\", now=now)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/checkout.py:51: in checkout\n    shipping=shipping_cost(discounted, region),\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   TypeError: shipping_cost() missing 1 required keyword-only argument: 'express'\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_checkout_without_code - TypeError: shippi...\nFAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping - T...\nFAILED tests/test_checkout.py::test_checkout_rounds_tax_half_up - TypeError: ...\nFAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal - TypeErr...\nFAILED tests/test_checkout.py::test_expired_code_is_noted_not_fatal - TypeErr...\nFAILED tests/test_checkout.py::test_receipt_summary - TypeError: shipping_cos...\n6 failed, 56 passed in 0.28s\n",
+      "ok": false
+    }
+  }
+}

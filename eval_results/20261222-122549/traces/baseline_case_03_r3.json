@@ -1,0 +1,87 @@
+{
+  "record": {
+    "system": "baseline",
+    "case": "case_03",
+    "bug_type": "wrong_operator_discount",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 2.933,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 12.838,
+    "cost_usd": 0.013503,
+    "input_tokens": 7854,
+    "output_tokens": 603,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 3,
+    "trace": "traces/baseline_case_03_r3.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/discounts.py\n+++ b/shop/discounts.py\n@@ -64,7 +64,7 @@\n     if rule.expires_at is not None and is_expired(rule.expires_at, now):\n         raise ExpiredCodeError(f\"code {code} has expired\")\n     subtotal = to_money(subtotal)\n-    meets_minimum = subtotal > rule.min_spend\n+    meets_minimum = subtotal >= rule.min_spend\n     if not meets_minimum:\n         return Decimal(\"0.00\")\n     if rule.kind == \"percent\":\n",
+    "explanation": "The test `test_minimum_spend_is_inclusive` expects the minimum spend threshold to be inclusive \u2014 when subtotal equals `min_spend`, the discount should still apply. The current code uses strict greater-than (`subtotal > rule.min_spend`), so a subtotal of exactly 100.00 against a min_spend of 100 returns no discount. Changing to `>=` makes the threshold inclusive while still rejecting amounts below it (99.99 stays 0.00).",
+    "model": "glm-5.2",
+    "cost_usd": 0.013503,
+    "input_tokens": 7854,
+    "output_tokens": 603,
+    "duration_s": 12.838,
+    "calls": [
+      {
+        "agent": "baseline",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 8.912,
+        "input_tokens": 7726,
+        "output_tokens": 603,
+        "cache_read_tokens": 128,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.013502880000000002,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 61,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 3.865,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_discounts.py::test_minimum_spend_is_inclusive"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n_______________________ test_minimum_spend_is_inclusive ________________________\ntests/test_discounts.py:33: in test_minimum_spend_is_inclusive\n    assert discount_for(\"BIG20\", Decimal(\"100.00\"), now) == Decimal(\"20.00\")\nE   AssertionError: assert Decimal('0.00') == Decimal('20.00')\nE    +  where Decimal('0.00') = discount_for('BIG20', Decimal('100.00'), datetime.datetime(2025, 6, 2, 12, 0, tzinfo=datetime.timezone.utc))\nE    +    where Decimal('100.00') = Decimal('100.00')\nE    +  and   Decimal('20.00') = Decimal('20.00')\n=========================== short test summary info ============================\nFAILED tests/test_discounts.py::test_minimum_spend_is_inclusive - AssertionEr...\n1 failed, 61 passed in 0.14s\n",
+      "ok": false
+    }
+  }
+}

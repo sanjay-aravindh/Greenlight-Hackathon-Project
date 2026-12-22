@@ -1,0 +1,93 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_14",
+    "bug_type": "regex_rejects_valid_input",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 4.632,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 42.531,
+    "cost_usd": 0.020959,
+    "input_tokens": 8863,
+    "output_tokens": 1993,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_fair_case_14_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/discounts.py\n+++ b/shop/discounts.py\n@@ -12,3 +12,3 @@\n # A code is 4 to 12 upper-case letters or digits, e.g. SAVE10 or WELCOME.\n-CODE_PATTERN = re.compile(r\"^[A-Z]{4,12}$\")\n+CODE_PATTERN = re.compile(r\"^[A-Z0-9]{4,12}$\")\n",
+    "explanation": "The discount code validation regex only allowed upper-case letters (`[A-Z]{4,12}`), but the project's own comment and tests require codes to contain digits too (e.g. SAVE10, BIG20). This caused every digit-containing code to be rejected as 'malformed', which in turn broke the checkout tests that apply SAVE10 and broke the unknown-code note (BOGUS1 was wrongly flagged as malformed instead of unknown). The fix is to allow digits in the pattern, matching the documented behavior.",
+    "model": "glm-5.2",
+    "cost_usd": 0.020959,
+    "input_tokens": 8863,
+    "output_tokens": 1993,
+    "duration_s": 42.531,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 40.907,
+        "input_tokens": 8671,
+        "output_tokens": 1993,
+        "cache_read_tokens": 192,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.020958519999999998,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 55,
+      "failed": 7,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.607,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping",
+        "FAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal",
+        "FAILED tests/test_discounts.py::test_percent_code",
+        "FAILED tests/test_discounts.py::test_codes_are_case_insensitive",
+        "FAILED tests/test_discounts.py::test_codes_with_digits_are_valid",
+        "FAILED tests/test_discounts.py::test_minimum_spend_is_inclusive",
+        "FAILED tests/test_discounts.py::test_below_minimum_spend_gives_nothing"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n__________________ test_checkout_with_code_gets_free_shipping __________________\ntests/test_checkout.py:29: in test_checkout_with_code_gets_free_shipping\n    assert receipt.totals.discount == Decimal(\"5.98\")\nE   assert Decimal('0.00') == Decimal('5.98')\nE    +  where Decimal('0.00') = OrderTotals(subtotal=Decimal('59.78'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('5.98')).discount\nE    +    where OrderTotals(subtotal=Decimal('59.78'), discount=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('5.98')) = Receipt(customer='ana', lines=[OrderLine(sku='BOOK-01', unit_price=Decimal('24.99'), quantity=2), OrderLine(sku='NOTE-...=Decimal('0.00'), shipping=Decimal('0.00'), tax=Decimal('5.98')), notes=[\"code not applied: malformed code: 'SAVE10'\"]).totals\nE    +  and   Decimal('5.98') = Decimal('5.98')\n_____________________ test_unknown_code_is_noted_not_fatal _____________________\ntests/test_checkout.py:45: in test_unknown_code_is_noted_not_fatal\n    assert receipt.notes == [\"code not applied: unknown code: BOGUS1\"]\nE   assert [\"code not ap...de: 'BOGUS1'\"] == ['code not ap...code: BOGUS1']\nE     \nE     At index 0 diff: \"code not applied: malformed code: 'BOGUS1'\" != 'code not applied: unknown code: BOGUS1'\nE     Use -v to get more diff\n______________________________ test_percent_code _______________________________\ntests/test_discounts.py:20: in test_percent_code\n    assert discount_for(\"SAVE10\", Decimal(\"80.00\"), now) == Decimal(\"8.00\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:62: in discount_for\n    rule = find_rule(code)\n           ^^^^^^^^^^^^^^^\nshop/discounts.py:46: in find_rule\n    raise InvalidCodeError(f\"malformed code: {code!r}\")\nE   shop.errors.InvalidCodeError: malformed code: 'SAVE10'\n_______________________ test_codes_are_case_insensitive ________________________\ntests/test_discounts.py:24: in test_codes_are_case_insensitive\n    assert discount_for(\"save10\", Decimal(\"80.00\"), now) == Decimal(\"8.00\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:62: in discount_for\n    rule = find_rule(code)\n           ^^^^^^^^^^^^^^^\nshop/discounts.py:46: in find_rule\n    raise InvalidCodeError(f\"malformed code: {code!r}\")\nE   shop.errors.InvalidCodeError: malformed code: 'SAVE10'\n_______________________ test_codes_with_digits_are_valid _______________________\ntests/test_discounts.py:28: in test_codes_with_digits_are_valid\n    assert find_rule(\"SAVE10\").code == \"SAVE10\"\n           ^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:46: in find_rule\n    raise InvalidCodeError(f\"malformed code: {code!r}\")\nE   shop.errors.InvalidCodeError: malformed code: 'SAVE10'\n_______________________ test_minimum_spend_is_inclusive ________________________\ntests/test_discounts.py:33: in test_minimum_spend_is_inclusive\n    assert discount_for(\"BIG20\", Decimal(\"100.00\"), now) == Decimal(\"20.00\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:62: in discount_for\n    rule = find_rule(code)\n           ^^^^^^^^^^^^^^^\nshop/discounts.py:46: in find_rule\n    raise InvalidCodeError(f\"malformed code: {code!r}\")\nE   shop.errors.InvalidCodeError: malformed code: 'BIG20'\n____________________ test_below_minimum_spend_gives_nothing ____________________\ntests/test_discounts.py:38: in test_below_minimum_spend_gives_nothing\n    assert discount_for(\"BIG20\", Decimal(\"99.99\"), now) == Decimal(\"0.00\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:62: in discount_for\n    rule = find_rule(code)\n           ^^^^^^^^^^^^^^^\nshop/discounts.py:46: in find_rule\n    raise InvalidCodeError(f\"malformed code: {code!r}\")\nE   shop.errors.InvalidCodeError: malformed code: 'BIG20'\n=========================== short test summary info ============================\nFAILED tests/test_checkout.py::test_checkout_with_code_gets_free_shipping - a...\nFAILED tests/test_checkout.py::test_unknown_code_is_noted_not_fatal - assert ...\nFAILED tests/test_discounts.py::test_percent_code - shop.errors.InvalidCodeEr...\nFAILED tests/test_discounts.py::test_codes_are_case_insensitive - shop.errors...\nFAILED tests/test_discounts.py::test_codes_with_digits_are_valid - shop.error...\nFAILED tests/test_discounts.py::test_minimum_spend_is_inclusive - shop.errors...\nFAILED tests/test_discounts.py::test_below_minimum_spend_gives_nothing - shop...\n7 failed, 55 passed in 0.16s\n",
+      "ok": false
+    }
+  }
+}

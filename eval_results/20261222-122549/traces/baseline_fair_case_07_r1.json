@@ -1,0 +1,88 @@
+{
+  "record": {
+    "system": "baseline_fair",
+    "case": "case_07",
+    "bug_type": "timezone_naive_comparison",
+    "expected": "fix",
+    "status": "patch",
+    "reason": "",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 1.81,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 32.706,
+    "cost_usd": 0.016996,
+    "input_tokens": 8038,
+    "output_tokens": 1355,
+    "steps": 1,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/baseline_fair_case_07_r1.json"
+  },
+  "run": {
+    "status": "patch",
+    "reason": "",
+    "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -19,7 +19,7 @@ def parse_timestamp(text: str) -> datetime:\n def is_expired(expires_at: datetime, now: datetime | None = None) -> bool:\n     \"\"\"True once `now` (default: the current time) has reached `expires_at`.\"\"\"\n     if now is None:\n-        now = datetime.now()\n+        now = datetime.now(timezone.utc)\n     return now >= expires_at\n",
+    "explanation": "The root cause is in shop/dates.py: is_expired defaults `now` to datetime.now(), which returns a timezone-naive datetime. The module docstring states datetimes are always timezone-aware (UTC), and the expiry timestamps are parsed as aware UTC datetimes. Comparing a naive default `now` with an aware `expires_at` raises TypeError. The fix is to default `now` to datetime.now(timezone.utc), consistent with the module's utc_now() helper and the aware datetimes it is compared against. This fixes both failing tests (the dates test and the discounts test that relies on the default `now`).",
+    "model": "glm-5.2",
+    "cost_usd": 0.016996,
+    "input_tokens": 8038,
+    "output_tokens": 1355,
+    "duration_s": 32.706,
+    "calls": [
+      {
+        "agent": "baseline_fair",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 30.873,
+        "input_tokens": 7846,
+        "output_tokens": 1355,
+        "cache_read_tokens": 192,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.01699632,
+        "stop_reason": "end_turn",
+        "error": ""
+      }
+    ],
+    "baseline_tests": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 60,
+      "failed": 2,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.808,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_dates.py::test_is_expired_defaults_to_current_time",
+        "FAILED tests/test_discounts.py::test_unexpired_code_works_with_default_now"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n___________________ test_is_expired_defaults_to_current_time ___________________\ntests/test_dates.py:23: in test_is_expired_defaults_to_current_time\n    assert is_expired(datetime(2000, 1, 1, tzinfo=timezone.utc))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/dates.py:24: in is_expired\n    return now >= expires_at\n           ^^^^^^^^^^^^^^^^^\nE   TypeError: can't compare offset-naive and offset-aware datetimes\n__________________ test_unexpired_code_works_with_default_now __________________\ntests/test_discounts.py:46: in test_unexpired_code_works_with_default_now\n    assert discount_for(\"WELCOME\", Decimal(\"40.00\")) == Decimal(\"10.00\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/discounts.py:63: in discount_for\n    if rule.expires_at is not None and is_expired(rule.expires_at, now):\n                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nshop/dates.py:24: in is_expired\n    return now >= expires_at\n           ^^^^^^^^^^^^^^^^^\nE   TypeError: can't compare offset-naive and offset-aware datetimes\n=========================== short test summary info ============================\nFAILED tests/test_dates.py::test_is_expired_defaults_to_current_time - TypeEr...\nFAILED tests/test_discounts.py::test_unexpired_code_works_with_default_now - ...\n2 failed, 60 passed in 0.15s\n",
+      "ok": false
+    }
+  }
+}

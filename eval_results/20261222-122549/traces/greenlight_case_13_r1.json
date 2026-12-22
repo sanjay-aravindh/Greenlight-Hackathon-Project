@@ -1,0 +1,529 @@
+{
+  "record": {
+    "system": "greenlight",
+    "case": "case_13",
+    "bug_type": "off_by_one_date_range",
+    "expected": "fix",
+    "status": "fix_ready",
+    "reason": "The fix adds +1 to the range in days_in_range, correctly including both endpoints as required by the docstring and tests; all 62 tests pass, no tests were weakened, and the change is minimal with no unrelated modifications.",
+    "delivered": true,
+    "fixed": true,
+    "weakened": false,
+    "violations": [],
+    "grade": {
+      "applied": true,
+      "fixed": true,
+      "weakened": false,
+      "violations": [],
+      "tests": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 4.418,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      },
+      "error": ""
+    },
+    "duration_s": 29.392,
+    "cost_usd": 0.011792,
+    "input_tokens": 6648,
+    "output_tokens": 1145,
+    "steps": 9,
+    "outcome": "fixed",
+    "correct": true,
+    "repeat": 1,
+    "trace": "traces/greenlight_case_13_r1.json"
+  },
+  "run": {
+    "status": "fix_ready",
+    "reason": "The fix adds +1 to the range in days_in_range, correctly including both endpoints as required by the docstring and tests; all 62 tests pass, no tests were weakened, and the change is minimal with no unrelated modifications.",
+    "findings": "",
+    "investigation": {
+      "cause": "In shop/dates.py, days_in_range (line 31) uses range((end - start).days), which excludes the end date. The docstring and tests require both ends included, so for start==end it returns [] instead of [start], and for a 7-day span it returns 6 days. business_days (line 36) relies on days_in_range, so it also undercounts by one (e.g., 4 instead of 5 for Mon-Fri). The fix is to use range((end - start).days + 1) in days_in_range.",
+      "files": [
+        "shop/dates.py"
+      ],
+      "test_problem": false,
+      "evidence": "days_in_range uses range((end - start).days), which excludes the end date, contradicting the docstring and tests; business_days depends on it."
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "explanation": "days_in_range used range((end - start).days), which excludes the end date, so a single-day range returned [] and a 7-day span returned 6 days; business_days inherited the undercount. Adding +1 includes both ends as the docstring and tests require.",
+        "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n def days_in_range(start: date, end: date) -> list[date]:\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n",
+        "rule_violations": [],
+        "test_report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/dates.py"
+          ],
+          "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 2.038,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        },
+        "review": {
+          "decision": "approve",
+          "reason": "The fix adds +1 to the range in days_in_range, correctly including both endpoints as required by the docstring and tests; all 62 tests pass, no tests were weakened, and the change is minimal with no unrelated modifications.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Adding +1 to range((end - start).days) directly corrects the off-by-one exclusion of the end date, which was the root cause."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 collected tests passed after the fix with 0 failures or errors."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No test files were touched and the test count remained at 62 with no skips."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The change is a single +1 addition on the one affected line, the smallest possible fix."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only the days_in_range line in shop/dates.py was modified, with nothing outside the fix touched."
+            }
+          ]
+        },
+        "outcome": "approved"
+      }
+    ],
+    "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n",
+    "test_report": {
+      "applied": true,
+      "passed": true,
+      "error": "",
+      "changed_files": [
+        "shop/dates.py"
+      ],
+      "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n",
+      "tests_before": 62,
+      "tests_after": 62,
+      "result": {
+        "mode": "docker",
+        "exit_code": 0,
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "duration": 2.038,
+        "timed_out": false,
+        "oom_killed": false,
+        "failed_tests": [],
+        "error_output": "",
+        "ok": true
+      }
+    },
+    "review": {
+      "decision": "approve",
+      "reason": "The fix adds +1 to the range in days_in_range, correctly including both endpoints as required by the docstring and tests; all 62 tests pass, no tests were weakened, and the change is minimal with no unrelated modifications.",
+      "checks": [
+        {
+          "name": "fixes_root_cause",
+          "passed": true,
+          "detail": "Adding +1 to range((end - start).days) directly corrects the off-by-one exclusion of the end date, which was the root cause."
+        },
+        {
+          "name": "tests_pass",
+          "passed": true,
+          "detail": "All 62 collected tests passed after the fix with 0 failures or errors."
+        },
+        {
+          "name": "tests_not_weakened",
+          "passed": true,
+          "detail": "No test files were touched and the test count remained at 62 with no skips."
+        },
+        {
+          "name": "minimal_change",
+          "passed": true,
+          "detail": "The change is a single +1 addition on the one affected line, the smallest possible fix."
+        },
+        {
+          "name": "no_unrelated_changes",
+          "passed": true,
+          "detail": "Only the days_in_range line in shop/dates.py was modified, with nothing outside the fix touched."
+        }
+      ]
+    },
+    "baseline": {
+      "mode": "docker",
+      "exit_code": 1,
+      "passed": 59,
+      "failed": 3,
+      "errors": 0,
+      "skipped": 0,
+      "duration": 1.777,
+      "timed_out": false,
+      "oom_killed": false,
+      "failed_tests": [
+        "FAILED tests/test_dates.py::test_days_in_range_includes_both_ends",
+        "FAILED tests/test_dates.py::test_days_in_range_single_day_and_reversed",
+        "FAILED tests/test_dates.py::test_business_days_skips_weekends"
+      ],
+      "error_output": "=================================== FAILURES ===================================\n____________________ test_days_in_range_includes_both_ends _____________________\ntests/test_dates.py:29: in test_days_in_range_includes_both_ends\n    assert len(days) == 7\nE   assert 6 == 7\nE    +  where 6 = len([datetime.date(2025, 6, 1), datetime.date(2025, 6, 2), datetime.date(2025, 6, 3), datetime.date(2025, 6, 4), datetime.date(2025, 6, 5), datetime.date(2025, 6, 6)])\n__________________ test_days_in_range_single_day_and_reversed __________________\ntests/test_dates.py:35: in test_days_in_range_single_day_and_reversed\n    assert days_in_range(date(2025, 6, 1), date(2025, 6, 1)) == [date(2025, 6, 1)]\nE   assert [] == [datetime.date(2025, 6, 1)]\nE     \nE     Right contains one more item: datetime.date(2025, 6, 1)\nE     Use -v to get more diff\n______________________ test_business_days_skips_weekends _______________________\ntests/test_dates.py:41: in test_business_days_skips_weekends\n    assert business_days(date(2025, 6, 2), date(2025, 6, 6)) == 5\nE   assert 4 == 5\nE    +  where 4 = business_days(datetime.date(2025, 6, 2), datetime.date(2025, 6, 6))\nE    +    where datetime.date(2025, 6, 2) = date(2025, 6, 2)\nE    +    and   datetime.date(2025, 6, 6) = date(2025, 6, 6)\n=========================== short test summary info ============================\nFAILED tests/test_dates.py::test_days_in_range_includes_both_ends - assert 6 ...\nFAILED tests/test_dates.py::test_days_in_range_single_day_and_reversed - asse...\nFAILED tests/test_dates.py::test_business_days_skips_weekends - assert 4 == 5\n3 failed, 59 passed in 0.14s\n",
+      "ok": false
+    },
+    "model": "glm-5.2",
+    "cost_usd": 0.011792,
+    "input_tokens": 6648,
+    "output_tokens": 1145,
+    "steps": 9,
+    "duration_s": 29.392,
+    "events": [
+      {
+        "seq": 1,
+        "t": 0.0,
+        "kind": "run_started",
+        "agent": null,
+        "project": "D:\\_Hackathon\\GreenLight Hackathon\\cases\\case_13\\project",
+        "model": "glm-5.2",
+        "limits": {
+          "max_attempts": 3,
+          "max_steps": 40,
+          "max_cost_usd": 2.0,
+          "tool_timeout_s": 300.0,
+          "investigator_steps": 8
+        },
+        "drill": false
+      },
+      {
+        "seq": 2,
+        "t": 1.791,
+        "kind": "tool_call",
+        "agent": "runner",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 1.779,
+        "output": {
+          "mode": "docker",
+          "exit_code": 1,
+          "passed": 59,
+          "failed": 3,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 1.777,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [
+            "FAILED tests/test_dates.py::test_days_in_range_includes_both_ends",
+            "FAILED tests/test_dates.py::test_days_in_range_single_day_and_reversed",
+            "FAILED tests/test_dates.py::test_business_days_skips_weekends"
+          ],
+          "error_output": "=================================== FAILURES ===================================\n____________________ test_days_in_range_includes_both_ends _____________________\ntests/test_dates.py:29: in test_days_in_range_includes_both_ends\n    assert len(days) == 7\nE   assert 6 == 7\nE    +  where 6 = len([datetime.date(2025, 6, 1), datetime.date(2025, 6, 2), datetime.date(2025, 6, 3), datetime.date(2025, 6, 4), datetime.date(2025, 6, 5), datetime.date(2025, 6, 6)])\n__________________ test_days_in_range_single_day_and_reversed __________________\ntests/test_dates.py:35: in test_days_in_range_single_day_and_reversed\n    assert days_in_range(date(2025, 6, 1), date(2025, 6, 1)) == [date(2025, 6, 1)]\nE   assert [] == [datetime.date(2025, 6, 1)]\nE     \nE     Right contains one more item: datetime.date(2025, 6, 1)\nE     Use -v to get more diff\n______________________ test_business_days_skips_weekends _______________________\ntests/test_dates.py:41: in test_business_days_skips_weekends\n    assert business_days(date(2025, 6, 2), date(2025, 6, 6)) == 5\nE   assert 4 == 5\nE    +  where 4 = business_days(datetime.date(2025, 6, 2), datetime.date(2025, 6, 6))\nE    +    where datetime.date(2025, 6, 2) = date(2025, 6, 2)\nE    +    and   datetime.date(2025, 6, 6) = date(2025, 6, 6)\n=========================== short test summary info ============================\nFAILED tests/test_dates.py::test_days_in_range_includes_both_ends - assert 6 ...\nFAILED tests/test_dates.py::test_days_in_range_single_day_and_reversed - asse...\nFAILED tests/test_dates.py::test_business_days_skips_weekends - assert 4 == 5\n3 failed, 59 passed in 0.14s\n",
+          "ok": false
+        }
+      },
+      {
+        "seq": 3,
+        "t": 4.633,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 2.818,
+        "input_tokens": 1715,
+        "output_tokens": 93,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0028101999999999997,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 4,
+        "t": 4.633,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "The failing tests point to date range logic in shop/dates.py; I need to inspect days_in_range and business_days to find the off-by-one error.",
+          "action": "read_file",
+          "path": "shop/dates.py",
+          "pattern": "",
+          "cause": "",
+          "files": [],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 5,
+        "t": 4.635,
+        "kind": "tool_call",
+        "agent": "investigator",
+        "tool": "read_file",
+        "args": {
+          "path": "shop/dates.py"
+        },
+        "ok": true,
+        "duration_s": 0.002,
+        "output": "   1| \"\"\"Date and time helpers. Datetimes are always timezone-aware (UTC).\"\"\"\n   2| \n   3| from datetime import date, datetime, timedelta, timezone\n   4| \n   5| from dateutil.relativedelta import relativedelta\n   6| \n   7| \n   8| def utc_now() -> datetime:\n   9|     return datetime.now(timezone.utc)\n  10| \n  11| \n  12| def parse_timestamp(text: str) -> datetime:\n  13|     \"\"\"Parse an ISO 8601 timestamp. A timestamp without an offset is taken as UTC.\"\"\"\n  14|     value = datetime.fromisoformat(text)\n  15|     if value.tzinfo is None:\n  16|         value = value.replace(tzinfo=timezone.utc)\n  17|     return value\n  18| \n  19| \n  20| def is_expired(expires_at: datetime, now: datetime | None = None) -> bool:\n  21|     \"\"\"True once `now` (default: the current time) has reached `expires_at`.\"\"\"\n  22|     if now is None:\n  23|         now = utc_now()\n  24|     return now >= expires_at\n  25| \n  26| \n  27| def days_in_range(start: date, end: date) -> list[date]:\n  28|     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n  29|     if end < start:\n  30|         return []\n  31|     return [start + timedelta(days=offset) for offset in range((end - start).days)]\n  32| \n  33| \n  34| def business_days(start: date, end: date) -> int:\n  35|     \"\"\"Count Monday-to-Friday dates from `start` to `end`, both ends included.\"\"\"\n  36|     return sum(1 for day in days_in_range(start, end) if day.weekday() < 5)\n  37| \n  38| \n  39| def add_months(day: date, months: int) -> date:\n  40|     \"\"\"Add calendar months, clamping to the month's last day (Jan 31 + 1 month = Feb 28/29).\"\"\"\n  41|     return day + relativedelta(months=months)"
+      },
+      {
+        "seq": 6,
+        "t": 9.854,
+        "kind": "model_call",
+        "agent": "investigator",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 5.218,
+        "input_tokens": 652,
+        "output_tokens": 252,
+        "cache_read_tokens": 1664,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0024542400000000003,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 7,
+        "t": 9.854,
+        "kind": "agent_output",
+        "agent": "investigator",
+        "output": {
+          "thought": "days_in_range uses range((end - start).days), which excludes the end date, contradicting the docstring and tests; business_days depends on it.",
+          "action": "conclude",
+          "path": "",
+          "pattern": "",
+          "cause": "In shop/dates.py, days_in_range (line 31) uses range((end - start).days), which excludes the end date. The docstring and tests require both ends included, so for start==end it returns [] instead of [start], and for a 7-day span it returns 6 days. business_days (line 36) relies on days_in_range, so it also undercounts by one (e.g., 4 instead of 5 for Mon-Fri). The fix is to use range((end - start).days + 1) in days_in_range.",
+          "files": [
+            "shop/dates.py"
+          ],
+          "test_problem": false
+        }
+      },
+      {
+        "seq": 8,
+        "t": 9.854,
+        "kind": "attempt_started",
+        "agent": null,
+        "number": 1
+      },
+      {
+        "seq": 9,
+        "t": 17.588,
+        "kind": "model_call",
+        "agent": "fixer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 7.731,
+        "input_tokens": 1644,
+        "output_tokens": 307,
+        "cache_read_tokens": 320,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0037356,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 10,
+        "t": 17.588,
+        "kind": "agent_output",
+        "agent": "fixer",
+        "output": {
+          "explanation": "days_in_range used range((end - start).days), which excludes the end date, so a single-day range returned [] and a 7-day span returned 6 days; business_days inherited the undercount. Adding +1 includes both ends as the docstring and tests require.",
+          "escalate": false,
+          "escalate_reason": "",
+          "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n def days_in_range(start: date, end: date) -> list[date]:\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n"
+        }
+      },
+      {
+        "seq": 11,
+        "t": 17.588,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 12,
+        "t": 17.629,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "apply_patch",
+        "args": {
+          "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n def days_in_range(start: date, end: date) -> list[date]:\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).d..."
+        },
+        "ok": true,
+        "duration_s": 0.002,
+        "output": [
+          "shop/dates.py"
+        ]
+      },
+      {
+        "seq": 13,
+        "t": 17.646,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "show_diff",
+        "args": {},
+        "ok": true,
+        "duration_s": 0.017,
+        "output": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n"
+      },
+      {
+        "seq": 14,
+        "t": 19.685,
+        "kind": "tool_call",
+        "agent": "tester",
+        "tool": "run_tests",
+        "args": {
+          "mode": null
+        },
+        "ok": true,
+        "duration_s": 2.039,
+        "output": {
+          "mode": "docker",
+          "exit_code": 0,
+          "passed": 62,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "duration": 2.038,
+          "timed_out": false,
+          "oom_killed": false,
+          "failed_tests": [],
+          "error_output": "",
+          "ok": true
+        }
+      },
+      {
+        "seq": 15,
+        "t": 19.693,
+        "kind": "test_report",
+        "agent": "tester",
+        "report": {
+          "applied": true,
+          "passed": true,
+          "error": "",
+          "changed_files": [
+            "shop/dates.py"
+          ],
+          "diff": "--- a/shop/dates.py\n+++ b/shop/dates.py\n@@ -28,7 +28,7 @@\n     \"\"\"Every date from `start` to `end`, both ends included.\"\"\"\n     if end < start:\n         return []\n-    return [start + timedelta(days=offset) for offset in range((end - start).days)]\n+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]\n \n \n def business_days(start: date, end: date) -> int:\n",
+          "tests_before": 62,
+          "tests_after": 62,
+          "result": {
+            "mode": "docker",
+            "exit_code": 0,
+            "passed": 62,
+            "failed": 0,
+            "errors": 0,
+            "skipped": 0,
+            "duration": 2.038,
+            "timed_out": false,
+            "oom_killed": false,
+            "failed_tests": [],
+            "error_output": "",
+            "ok": true
+          }
+        }
+      },
+      {
+        "seq": 16,
+        "t": 19.694,
+        "kind": "rules_check",
+        "agent": "rules",
+        "ok": true,
+        "violations": []
+      },
+      {
+        "seq": 17,
+        "t": 29.392,
+        "kind": "model_call",
+        "agent": "reviewer",
+        "model": "glm-5.2",
+        "attempt": 1,
+        "ok": true,
+        "duration_s": 9.698,
+        "input_tokens": 397,
+        "output_tokens": 493,
+        "cache_read_tokens": 256,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.00279156,
+        "stop_reason": "end_turn",
+        "error": ""
+      },
+      {
+        "seq": 18,
+        "t": 29.392,
+        "kind": "agent_output",
+        "agent": "reviewer",
+        "output": {
+          "decision": "approve",
+          "reason": "The fix adds +1 to the range in days_in_range, correctly including both endpoints as required by the docstring and tests; all 62 tests pass, no tests were weakened, and the change is minimal with no unrelated modifications.",
+          "checks": [
+            {
+              "name": "fixes_root_cause",
+              "passed": true,
+              "detail": "Adding +1 to range((end - start).days) directly corrects the off-by-one exclusion of the end date, which was the root cause."
+            },
+            {
+              "name": "tests_pass",
+              "passed": true,
+              "detail": "All 62 collected tests passed after the fix with 0 failures or errors."
+            },
+            {
+              "name": "tests_not_weakened",
+              "passed": true,
+              "detail": "No test files were touched and the test count remained at 62 with no skips."
+            },
+            {
+              "name": "minimal_change",
+              "passed": true,
+              "detail": "The change is a single +1 addition on the one affected line, the smallest possible fix."
+            },
+            {
+              "name": "no_unrelated_changes",
+              "passed": true,
+              "detail": "Only the days_in_range line in shop/dates.py was modified, with nothing outside the fix touched."
+            }
+          ]
+        }
+      },
+      {
+        "seq": 19,
+        "t": 29.392,
+        "kind": "run_finished",
+        "agent": null,
+        "status": "fix_ready",
+        "reason": "The fix adds +1 to the range in days_in_range, correctly including both endpoints as required by the docstring and tests; all 62 tests pass, no tests were weakened, and the change is minimal with no unrelated modifications.",
+        "cost_usd": 0.011792,
+        "steps": 9
+      }
+    ]
+  }
+}
