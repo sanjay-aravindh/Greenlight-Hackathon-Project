@@ -12,12 +12,6 @@
 
 <sub>One run per case with `glm-5.2`; see [Evaluation](#evaluation) for method, cost, time and caveats.</sub>
 
-**The demo:**
-
-<!-- TODO: record the console (case_03 fix, then the blocked drill run) and save it as docs/demo.gif, then replace this comment with:
-![GreenLight fixing a build and blocking a deleted test](docs/demo.gif)
--->
-
 ---
 
 ## What it does

@@ -9,3 +9,4 @@ __pycache__/
 docker/wheels/
 pull_requests/
 docker/app-wheels/*.whl
+demo/
